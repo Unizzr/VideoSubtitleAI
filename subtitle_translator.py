@@ -499,13 +499,13 @@ class DummyTranslator(BaseTranslator):
                 if detected_lang == 'zh':
                     return TranslationResult(
                         original_text=text,
-                        translated_text="",
+                        translated_text=text,
                         source_language='zh',
                         target_language='en',
                         confidence=confidence,
                         backend="dummy_smart",
                         success=True,
-                        error_message="翻译后端不可用，英文行将留空或显示原文本",
+                        error_message="翻译后端不可用，使用原文作为双语显示",
                     )
                 elif detected_lang == 'en':
                     return TranslationResult(
@@ -522,13 +522,13 @@ class DummyTranslator(BaseTranslator):
                 if detected_lang == 'en':
                     return TranslationResult(
                         original_text=text,
-                        translated_text="",
+                        translated_text=text,
                         source_language='en',
                         target_language='zh',
                         confidence=confidence,
                         backend="dummy_smart",
                         success=True,
-                        error_message="翻译后端不可用，中文行将留空或显示原文本",
+                        error_message="翻译后端不可用，使用原文作为双语显示",
                     )
                 elif detected_lang == 'zh':
                     return TranslationResult(
@@ -641,7 +641,7 @@ class SubtitleTranslator:
             except Exception as e:
                 logger.warning(f"在线API翻译后端初始化失败: {e}")
         
-        if local_model_name or self.backend == TranslationBackend.LOCAL_MODEL:
+        if local_model_name or self.backend in [TranslationBackend.LOCAL_MODEL, TranslationBackend.AUTO]:
             try:
                 self.translators['local'] = LocalModelTranslator(
                     source_language=self.source_language,
@@ -737,25 +737,28 @@ class SubtitleTranslator:
                     
                     translation = self.translate_text(original_text, backend)
                     
-                    if translation.success and translation.translated_text and translation.translated_text != original_text:
-                        segment.text_en = translation.translated_text
+                    if translation.success and translation.translated_text:
+                        if translation.translated_text != original_text:
+                            segment.text_en = translation.translated_text
+                        else:
+                            segment.text_en = original_text
+                            if not warnings_issued:
+                                logger.warning("翻译后端不可用，使用原文作为双语显示。建议配置在线翻译API或安装本地翻译模型以获得真实翻译。")
+                                warnings_issued = True
                     else:
-                        segment.text_en = ""
-                        if not warnings_issued:
-                            logger.warning("翻译后端不可用，英文部分将留空。建议配置在线翻译API或安装本地翻译模型。")
-                            warnings_issued = True
+                        segment.text_en = original_text
                     
                     segment.is_bilingual = True
                     segment.bilingual_order = bilingual_order
                     
                 elif detected_lang == 'en':
                     segment.text_en = original_text
-                    segment.text_zh = ""
+                    segment.text_zh = original_text
                     segment.is_bilingual = True
                     segment.bilingual_order = bilingual_order
                     
                     if not warnings_issued:
-                        logger.warning(f"检测到英文文本但目标是中文：未配置中文翻译API，中文部分将留空。")
+                        logger.warning(f"检测到英文文本，双语模式下使用原文显示。")
                         warnings_issued = True
                 else:
                     segment.text = original_text
@@ -767,20 +770,23 @@ class SubtitleTranslator:
                     
                     translation = self.translate_text(original_text, backend)
                     
-                    if translation.success and translation.translated_text and translation.translated_text != original_text:
-                        segment.text_zh = translation.translated_text
+                    if translation.success and translation.translated_text:
+                        if translation.translated_text != original_text:
+                            segment.text_zh = translation.translated_text
+                        else:
+                            segment.text_zh = original_text
+                            if not warnings_issued:
+                                logger.warning("翻译后端不可用，使用原文作为双语显示。建议配置在线翻译API或安装本地翻译模型以获得真实翻译。")
+                                warnings_issued = True
                     else:
-                        segment.text_zh = ""
-                        if not warnings_issued:
-                            logger.warning("翻译后端不可用，中文部分将留空。建议配置在线翻译API或安装本地翻译模型。")
-                            warnings_issued = True
+                        segment.text_zh = original_text
                     
                     segment.is_bilingual = True
                     segment.bilingual_order = bilingual_order
                     
                 elif detected_lang == 'zh':
                     segment.text_zh = original_text
-                    segment.text_en = ""
+                    segment.text_en = original_text
                     segment.is_bilingual = True
                     segment.bilingual_order = bilingual_order
                 else:

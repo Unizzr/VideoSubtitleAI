@@ -148,6 +148,14 @@ class ProcessingTask:
         self.completed_at = datetime.now()
         self.add_log("任务已取消", "INFO")
     
+    @property
+    def duration(self) -> float:
+        if self.started_at is None:
+            return 0.0
+        if self.completed_at is not None:
+            return (self.completed_at - self.started_at).total_seconds()
+        return (datetime.now() - self.started_at).total_seconds()
+    
     def to_dict(self) -> Dict[str, Any]:
         return {
             "task_id": self.task_id,
@@ -164,6 +172,7 @@ class ProcessingTask:
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "is_running": self.is_running,
             "is_finished": self.is_finished,
+            "duration": self.duration,
         }
 
 

@@ -476,6 +476,10 @@ class SubtitleDocument:
             'metadata': self.metadata,
         }
 
+    def to_json(self) -> str:
+        import json
+        return json.dumps(self.to_dict(), ensure_ascii=False)
+
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'SubtitleDocument':
         segments = [SubtitleSegment.from_dict(s) for s in data.get('segments', [])]
