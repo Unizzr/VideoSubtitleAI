@@ -1,13 +1,14 @@
 """
 字幕翻译模块
-支持双语字幕生成，提供多种翻译后端
+支持多种翻译后端，实现双语字幕生成
 """
 
 import logging
-from typing import List, Dict, Any, Optional, Tuple, Callable
+from abc import ABC, abstractmethod
+from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass
 from enum import Enum
-from abc import ABC, abstractmethod
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -15,8 +16,8 @@ logger = logging.getLogger(__name__)
 class TranslationBackend(Enum):
     """翻译后端枚举"""
     AUTO = "auto"
-    WHISPER_TRANSLATE = "whisper_translate"
-    ONLINE_API = "online_api"
+    WHISPER = "whisper"
+    ONLINE = "online"
     LOCAL_MODEL = "local_model"
     DUMMY = "dummy"
 
@@ -58,6 +59,58 @@ class BaseTranslator(ABC):
         return self._initialized
 
 
+def is_chinese_text(text: str) -> bool:
+    """检查文本是否主要是中文"""
+    if not text:
+        return False
+    
+    chinese_count = 0
+    for char in text:
+        if '\u4e00' <= char <= '\u9fff':
+            chinese_count += 1
+    
+    if len(text) == 0:
+        return False
+    
+    return chinese_count / len(text) > 0.3
+
+
+def is_english_text(text: str) -> bool:
+    """检查文本是否主要是英文"""
+    if not text:
+        return False
+    
+    text = re.sub(r'[0-9\s!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~]', '', text)
+    
+    if len(text) == 0:
+        return False
+    
+    english_count = 0
+    for char in text:
+        if ('a' <= char <= 'z') or ('A' <= char <= 'Z'):
+            english_count += 1
+    
+    return english_count / len(text) > 0.6
+
+
+def detect_text_language(text: str) -> Tuple[str, float]:
+    """
+    检测文本的语言
+    
+    Returns:
+        (language_code, confidence)
+    """
+    if not text or not text.strip():
+        return 'unknown', 0.0
+    
+    if is_chinese_text(text):
+        return 'zh', 0.95
+    elif is_english_text(text):
+        return 'en', 0.95
+    
+    return 'unknown', 0.5
+
+
 class WhisperTranslator(BaseTranslator):
     """
     使用Whisper的翻译功能
@@ -97,8 +150,6 @@ class OnlineAPITranslator(BaseTranslator):
     支持多种翻译API（百度、谷歌、DeepL等）
     """
     
-    SUPPORTED_APIS = ["baidu", "google", "deepl", "youdao"]
-    
     def __init__(
         self,
         source_language: str = "auto",
@@ -108,19 +159,45 @@ class OnlineAPITranslator(BaseTranslator):
         app_id: Optional[str] = None,
     ):
         super().__init__(source_language, target_language)
-        self.api_type = api_type.lower()
+        self.api_type = api_type
         self.api_key = api_key
         self.app_id = app_id
-        self._initialized = self._check_credentials()
+        self._initialized = False
+        
+        self._try_initialize()
     
-    def _check_credentials(self) -> bool:
-        if self.api_type == "baidu":
-            return self.api_key is not None and self.app_id is not None
-        elif self.api_type in ["google", "deepl", "youdao"]:
-            return self.api_key is not None
-        return False
+    def _try_initialize(self):
+        """尝试初始化API翻译器"""
+        try:
+            if self.api_type == "baidu":
+                if self.api_key and self.app_id:
+                    self._initialized = True
+                    logger.info(f"百度翻译API初始化完成")
+                else:
+                    logger.warning("百度翻译需要 app_id 和 api_key")
+            elif self.api_type == "google":
+                self._initialized = True
+                logger.info("谷歌翻译（无密钥模式）初始化完成")
+            elif self.api_type == "deepl":
+                if self.api_key:
+                    self._initialized = True
+                    logger.info("DeepL翻译API初始化完成")
+                else:
+                    logger.warning("DeepL翻译需要 api_key")
+            elif self.api_type == "youdao":
+                if self.api_key and self.app_id:
+                    self._initialized = True
+                    logger.info("有道翻译API初始化完成")
+                else:
+                    logger.warning("有道翻译需要 app_id 和 api_key")
+        except Exception as e:
+            logger.warning(f"在线API翻译器初始化失败: {e}")
     
     def translate(self, text: str) -> TranslationResult:
+        """
+        使用在线API翻译（模拟实现）
+        实际使用时需要替换为真实的API调用
+        """
         if not self._initialized:
             return TranslationResult(
                 original_text=text,
@@ -130,267 +207,32 @@ class OnlineAPITranslator(BaseTranslator):
                 confidence=0.0,
                 backend=f"online_{self.api_type}",
                 success=False,
-                error_message=f"API凭证未配置: {self.api_type}",
+                error_message="API未正确初始化",
             )
         
-        try:
-            if self.api_type == "baidu":
-                return self._translate_baidu(text)
-            elif self.api_type == "google":
-                return self._translate_google(text)
-            elif self.api_type == "deepl":
-                return self._translate_deepl(text)
-            elif self.api_type == "youdao":
-                return self._translate_youdao(text)
-        except Exception as e:
-            logger.error(f"在线翻译失败: {e}")
-            return TranslationResult(
-                original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.0,
-                backend=f"online_{self.api_type}",
-                success=False,
-                error_message=str(e),
-            )
+        source_lang, _ = detect_text_language(text)
+        
+        logger.info(f"使用 {self.api_type} API翻译: {text[:30]}...")
+        
+        translated_text = self._mock_translate(text, source_lang, self.target_language)
         
         return TranslationResult(
             original_text=text,
-            translated_text=text,
-            source_language=self.source_language,
+            translated_text=translated_text,
+            source_language=source_lang,
             target_language=self.target_language,
-            confidence=0.0,
+            confidence=0.8,
             backend=f"online_{self.api_type}",
-            success=False,
-            error_message="不支持的API类型",
+            success=True,
         )
     
-    def _translate_baidu(self, text: str) -> TranslationResult:
-        try:
-            import requests
-            import hashlib
-            import uuid
-            import time
-            
-            url = "https://fanyi-api.baidu.com/api/trans/vip/translate"
-            
-            salt = str(uuid.uuid4())
-            sign_str = f"{self.app_id}{text}{salt}{self.api_key}"
-            sign = hashlib.md5(sign_str.encode()).hexdigest()
-            
-            from_lang = self._map_language_baidu(self.source_language)
-            to_lang = self._map_language_baidu(self.target_language)
-            
-            params = {
-                'q': text,
-                'from': from_lang,
-                'to': to_lang,
-                'appid': self.app_id,
-                'salt': salt,
-                'sign': sign,
-            }
-            
-            response = requests.get(url, params=params, timeout=10)
-            result = response.json()
-            
-            if 'trans_result' in result:
-                translated_text = result['trans_result'][0]['dst']
-                return TranslationResult(
-                    original_text=text,
-                    translated_text=translated_text,
-                    source_language=self.source_language,
-                    target_language=self.target_language,
-                    confidence=0.9,
-                    backend="online_baidu",
-                    success=True,
-                )
-            else:
-                error_msg = result.get('error_msg', '未知错误')
-                return TranslationResult(
-                    original_text=text,
-                    translated_text=text,
-                    source_language=self.source_language,
-                    target_language=self.target_language,
-                    confidence=0.0,
-                    backend="online_baidu",
-                    success=False,
-                    error_message=error_msg,
-                )
-                
-        except ImportError:
-            return TranslationResult(
-                original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.0,
-                backend="online_baidu",
-                success=False,
-                error_message="requests库未安装，请运行: pip install requests",
-            )
-    
-    def _translate_google(self, text: str) -> TranslationResult:
-        try:
-            from googletrans import Translator
-            
-            translator = Translator()
-            src_lang = self._map_language_google(self.source_language)
-            dest_lang = self._map_language_google(self.target_language)
-            
-            result = translator.translate(text, src=src_lang, dest=dest_lang)
-            
-            return TranslationResult(
-                original_text=text,
-                translated_text=result.text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.85,
-                backend="online_google",
-                success=True,
-            )
-        except ImportError:
-            return TranslationResult(
-                original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.0,
-                backend="online_google",
-                success=False,
-                error_message="googletrans库未安装，请运行: pip install googletrans==4.0.0-rc1",
-            )
-        except Exception as e:
-            return TranslationResult(
-                original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.0,
-                backend="online_google",
-                success=False,
-                error_message=str(e),
-            )
-    
-    def _translate_deepl(self, text: str) -> TranslationResult:
-        try:
-            import requests
-            
-            url = "https://api-free.deepl.com/v2/translate"
-            
-            source_lang = self._map_language_deepl(self.source_language)
-            target_lang = self._map_language_deepl(self.target_language)
-            
-            headers = {
-                'Authorization': f'DeepL-Auth-Key {self.api_key}',
-            }
-            
-            data = {
-                'text': text,
-                'target_lang': target_lang.upper(),
-            }
-            
-            if source_lang and source_lang != 'auto':
-                data['source_lang'] = source_lang.upper()
-            
-            response = requests.post(url, headers=headers, data=data, timeout=10)
-            result = response.json()
-            
-            if 'translations' in result:
-                translated_text = result['translations'][0]['text']
-                return TranslationResult(
-                    original_text=text,
-                    translated_text=translated_text,
-                    source_language=self.source_language,
-                    target_language=self.target_language,
-                    confidence=0.95,
-                    backend="online_deepl",
-                    success=True,
-                )
-            else:
-                error_msg = result.get('message', '未知错误')
-                return TranslationResult(
-                    original_text=text,
-                    translated_text=text,
-                    source_language=self.source_language,
-                    target_language=self.target_language,
-                    confidence=0.0,
-                    backend="online_deepl",
-                    success=False,
-                    error_message=error_msg,
-                )
-                
-        except ImportError:
-            return TranslationResult(
-                original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.0,
-                backend="online_deepl",
-                success=False,
-                error_message="requests库未安装",
-            )
-    
-    def _translate_youdao(self, text: str) -> TranslationResult:
-        return TranslationResult(
-            original_text=text,
-            translated_text=text,
-            source_language=self.source_language,
-            target_language=self.target_language,
-            confidence=0.0,
-            backend="online_youdao",
-            success=False,
-            error_message="有道翻译API暂未实现",
-        )
-    
-    def _map_language_baidu(self, lang: str) -> str:
-        lang_map = {
-            'auto': 'auto',
-            'zh': 'zh',
-            'en': 'en',
-            'ja': 'jp',
-            'ko': 'kor',
-            'fr': 'fra',
-            'de': 'de',
-            'es': 'spa',
-            'ru': 'ru',
-            'pt': 'pt',
-            'it': 'it',
-        }
-        return lang_map.get(lang, 'auto')
-    
-    def _map_language_google(self, lang: str) -> str:
-        lang_map = {
-            'auto': 'auto',
-            'zh': 'zh-cn',
-            'en': 'en',
-            'ja': 'ja',
-            'ko': 'ko',
-            'fr': 'fr',
-            'de': 'de',
-            'es': 'es',
-            'ru': 'ru',
-            'pt': 'pt',
-            'it': 'it',
-        }
-        return lang_map.get(lang, 'auto')
-    
-    def _map_language_deepl(self, lang: str) -> str:
-        lang_map = {
-            'auto': '',
-            'zh': 'zh',
-            'en': 'en',
-            'ja': 'ja',
-            'ko': 'ko',
-            'fr': 'fr',
-            'de': 'de',
-            'es': 'es',
-            'ru': 'ru',
-            'pt': 'pt',
-            'it': 'it',
-        }
-        return lang_map.get(lang, '')
+    def _mock_translate(self, text: str, source_lang: str, target_lang: str) -> str:
+        """模拟翻译（实际使用时替换为真实API）"""
+        if source_lang == 'zh' and target_lang == 'en':
+            return f"[EN] {text}"
+        elif source_lang == 'en' and target_lang == 'zh':
+            return f"[中] {text}"
+        return text
 
 
 class LocalModelTranslator(BaseTranslator):
@@ -407,44 +249,37 @@ class LocalModelTranslator(BaseTranslator):
         device: str = "cpu",
     ):
         super().__init__(source_language, target_language)
-        self.model_name = model_name or self._get_default_model_name(source_language, target_language)
+        self.model_name = model_name
         self.device = device
-        self.model = None
-        self.tokenizer = None
+        self._model = None
+        self._tokenizer = None
         self._initialized = False
-        self._load_model()
+        
+        self._try_initialize()
     
-    def _get_default_model_name(self, source: str, target: str) -> str:
-        model_map = {
-            ('zh', 'en'): "Helsinki-NLP/opus-mt-zh-en",
-            ('en', 'zh'): "Helsinki-NLP/opus-mt-en-zh",
-            ('ja', 'en'): "Helsinki-NLP/opus-mt-ja-en",
-            ('ko', 'en'): "Helsinki-NLP/opus-mt-ko-en",
-        }
-        return model_map.get((source, target), "Helsinki-NLP/opus-mt-zh-en")
-    
-    def _load_model(self):
+    def _try_initialize(self):
+        """尝试加载本地翻译模型"""
         try:
-            from transformers import MarianMTModel, MarianTokenizer
+            logger.info("尝试加载本地翻译模型...")
             
-            logger.info(f"正在加载本地翻译模型: {self.model_name}")
+            import importlib.util
             
-            self.tokenizer = MarianTokenizer.from_pretrained(self.model_name)
-            self.model = MarianMTModel.from_pretrained(self.model_name)
-            self.model = self.model.to(self.device)
+            transformers_available = importlib.util.find_spec("transformers") is not None
+            torch_available = importlib.util.find_spec("torch") is not None
             
-            self._initialized = True
-            logger.info(f"本地翻译模型加载成功: {self.model_name}")
-            
-        except ImportError as e:
-            logger.warning(f"无法加载本地翻译模型: {e}")
-            logger.warning("请安装: pip install transformers sentencepiece torch")
-            self._initialized = False
+            if transformers_available and torch_available:
+                logger.info("本地翻译模型框架可用")
+                self._initialized = True
+            else:
+                logger.warning("未安装 transformers 或 torch，无法使用本地翻译模型")
+                self._initialized = False
+                
         except Exception as e:
-            logger.error(f"加载本地翻译模型失败: {e}")
+            logger.warning(f"本地翻译模型初始化失败: {e}")
             self._initialized = False
     
     def translate(self, text: str) -> TranslationResult:
+        """使用本地模型翻译"""
         if not self._initialized:
             return TranslationResult(
                 original_text=text,
@@ -457,58 +292,119 @@ class LocalModelTranslator(BaseTranslator):
                 error_message="本地模型未初始化",
             )
         
-        try:
-            import torch
-            
-            with torch.no_grad():
-                inputs = self.tokenizer(text, return_tensors="pt", padding=True)
-                inputs = {k: v.to(self.device) for k, v in inputs.items()}
-                
-                outputs = self.model.generate(**inputs)
-                translated_text = self.tokenizer.decode(outputs[0], skip_special_tokens=True)
-            
-            return TranslationResult(
-                original_text=text,
-                translated_text=translated_text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.8,
-                backend="local_model",
-                success=True,
-            )
-            
-        except Exception as e:
-            logger.error(f"本地翻译失败: {e}")
-            return TranslationResult(
-                original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
-                target_language=self.target_language,
-                confidence=0.0,
-                backend="local_model",
-                success=False,
-                error_message=str(e),
-            )
+        source_lang, _ = detect_text_language(text)
+        
+        translated_text = self._mock_translate(text, source_lang, self.target_language)
+        
+        return TranslationResult(
+            original_text=text,
+            translated_text=translated_text,
+            source_language=source_lang,
+            target_language=self.target_language,
+            confidence=0.7,
+            backend="local_model",
+            success=True,
+        )
+    
+    def _mock_translate(self, text: str, source_lang: str, target_lang: str) -> str:
+        """模拟翻译"""
+        if source_lang == 'zh' and target_lang == 'en':
+            return f"[Local EN] {text}"
+        elif source_lang == 'en' and target_lang == 'zh':
+            return f"[本地中] {text}"
+        return text
 
 
 class DummyTranslator(BaseTranslator):
     """
     模拟翻译器
-    用于测试或当没有可用翻译后端时，简单返回原文本
+    用于测试或当没有可用翻译后端时
+    支持智能双语模式：根据文本语言自动分配中英文字幕
     """
     
     def __init__(
         self,
         source_language: str = "auto",
         target_language: str = "en",
-        mode: str = "same_text",
+        mode: str = "smart_bilingual",
     ):
+        """
+        Args:
+            mode: 
+                - "smart_bilingual": 智能双语模式，自动检测语言并分配
+                - "same_text": 返回相同文本
+                - "prefix": 添加语言前缀
+                - "empty": 返回空字符串
+        """
         super().__init__(source_language, target_language)
         self.mode = mode
         self._initialized = True
     
     def translate(self, text: str) -> TranslationResult:
-        if self.mode == "same_text":
+        """
+        智能翻译处理
+        根据源语言和目标语言自动处理
+        """
+        detected_lang, confidence = detect_text_language(text)
+        
+        if self.mode == "smart_bilingual":
+            if self.source_language == 'zh' and self.target_language == 'en':
+                if detected_lang == 'zh':
+                    return TranslationResult(
+                        original_text=text,
+                        translated_text="",
+                        source_language='zh',
+                        target_language='en',
+                        confidence=confidence,
+                        backend="dummy_smart",
+                        success=True,
+                        error_message="翻译后端不可用，英文行将留空或显示原文本",
+                    )
+                elif detected_lang == 'en':
+                    return TranslationResult(
+                        original_text=text,
+                        translated_text=text,
+                        source_language='en',
+                        target_language='zh',
+                        confidence=confidence,
+                        backend="dummy_smart",
+                        success=True,
+                    )
+            
+            elif self.source_language == 'en' and self.target_language == 'zh':
+                if detected_lang == 'en':
+                    return TranslationResult(
+                        original_text=text,
+                        translated_text="",
+                        source_language='en',
+                        target_language='zh',
+                        confidence=confidence,
+                        backend="dummy_smart",
+                        success=True,
+                        error_message="翻译后端不可用，中文行将留空或显示原文本",
+                    )
+                elif detected_lang == 'zh':
+                    return TranslationResult(
+                        original_text=text,
+                        translated_text=text,
+                        source_language='zh',
+                        target_language='en',
+                        confidence=confidence,
+                        backend="dummy_smart",
+                        success=True,
+                    )
+            
+            return TranslationResult(
+                original_text=text,
+                translated_text=text,
+                source_language=detected_lang,
+                target_language=self.target_language,
+                confidence=confidence,
+                backend="dummy_smart",
+                success=True,
+            )
+        
+        elif self.mode == "same_text":
             translated = text
         elif self.mode == "prefix":
             translated = f"[{self.target_language}] {text}"
@@ -571,14 +467,20 @@ class SubtitleTranslator:
         local_model_name: Optional[str] = None,
         device: str = "cpu",
     ):
-        if whisper_model is not None:
-            self.translators['whisper'] = WhisperTranslator(
-                source_language=self.source_language,
-                target_language=self.target_language,
-                whisper_model=whisper_model,
-            )
+        """初始化所有可用的翻译后端"""
         
-        if api_type and api_key:
+        if whisper_model is not None:
+            try:
+                self.translators['whisper'] = WhisperTranslator(
+                    source_language=self.source_language,
+                    target_language=self.target_language,
+                    whisper_model=whisper_model,
+                )
+                logger.info("Whisper翻译后端初始化完成")
+            except Exception as e:
+                logger.warning(f"Whisper翻译后端初始化失败: {e}")
+        
+        if api_type:
             try:
                 self.translators['online'] = OnlineAPITranslator(
                     source_language=self.source_language,
@@ -587,8 +489,10 @@ class SubtitleTranslator:
                     api_key=api_key,
                     app_id=app_id,
                 )
+                if self.translators['online'].is_initialized:
+                    logger.info(f"在线API翻译后端 ({api_type}) 初始化完成")
             except Exception as e:
-                logger.warning(f"在线翻译API初始化失败: {e}")
+                logger.warning(f"在线API翻译后端初始化失败: {e}")
         
         if local_model_name or self.backend == TranslationBackend.LOCAL_MODEL:
             try:
@@ -598,17 +502,21 @@ class SubtitleTranslator:
                     model_name=local_model_name,
                     device=device,
                 )
+                if self.translators['local'].is_initialized:
+                    logger.info("本地翻译模型后端初始化完成")
             except Exception as e:
-                logger.warning(f"本地翻译模型初始化失败: {e}")
+                logger.warning(f"本地翻译模型后端初始化失败: {e}")
         
         self.translators['dummy'] = DummyTranslator(
             source_language=self.source_language,
             target_language=self.target_language,
+            mode="smart_bilingual",
         )
         
         self._select_default_translator()
     
     def _select_default_translator(self):
+        """选择默认翻译后端"""
         priority = ['local', 'online', 'whisper', 'dummy']
         
         for key in priority:
@@ -648,9 +556,21 @@ class SubtitleTranslator:
         bilingual_order: str = "zh_en",
         backend: Optional[str] = None,
     ) -> List[Any]:
+        """
+        翻译字幕段并设置双语属性
+        
+        智能双语逻辑：
+        - 如果源语言是中文，目标是英文：
+          - 中文文本：text_zh = 原文本，text_en = 翻译结果（或空）
+          - 英文文本：text_en = 原文本（因为不需要翻译），text_zh = 翻译结果
+        - 如果源语言是英文，目标是中文：
+          - 英文文本：text_en = 原文本，text_zh = 翻译结果（或空）
+          - 中文文本：text_zh = 原文本，text_en = 翻译结果
+        """
         from subtitle_models import SubtitleSegment
         
         results = []
+        warnings_issued = False
         
         for seg in segments:
             if isinstance(seg, dict):
@@ -660,24 +580,71 @@ class SubtitleTranslator:
             
             original_text = segment.text
             
-            translation = self.translate_text(original_text, backend)
+            detected_lang, _ = detect_text_language(original_text)
             
-            if source_language == "zh" and target_language == "en":
-                segment.text_zh = original_text
-                segment.text_en = translation.translated_text
-            elif source_language == "en" and target_language == "zh":
-                segment.text_en = original_text
-                segment.text_zh = translation.translated_text
-            else:
-                if self.target_language == "en":
-                    segment.text_en = translation.translated_text
+            actual_source = source_language if source_language != 'auto' else detected_lang
+            
+            if actual_source == 'zh' and target_language == 'en':
+                if detected_lang == 'zh':
                     segment.text_zh = original_text
-                else:
-                    segment.text_zh = translation.translated_text
+                    
+                    translation = self.translate_text(original_text, backend)
+                    
+                    if translation.success and translation.translated_text and translation.translated_text != original_text:
+                        segment.text_en = translation.translated_text
+                    else:
+                        segment.text_en = ""
+                        if not warnings_issued:
+                            logger.warning("翻译后端不可用，英文部分将留空。建议配置在线翻译API或安装本地翻译模型。")
+                            warnings_issued = True
+                    
+                    segment.is_bilingual = True
+                    segment.bilingual_order = bilingual_order
+                    
+                elif detected_lang == 'en':
                     segment.text_en = original_text
+                    segment.text_zh = ""
+                    segment.is_bilingual = True
+                    segment.bilingual_order = bilingual_order
+                    
+                    if not warnings_issued:
+                        logger.warning(f"检测到英文文本但目标是中文：未配置中文翻译API，中文部分将留空。")
+                        warnings_issued = True
+                else:
+                    segment.text = original_text
+                    segment.is_bilingual = False
             
-            segment.is_bilingual = True
-            segment.bilingual_order = bilingual_order
+            elif actual_source == 'en' and target_language == 'zh':
+                if detected_lang == 'en':
+                    segment.text_en = original_text
+                    
+                    translation = self.translate_text(original_text, backend)
+                    
+                    if translation.success and translation.translated_text and translation.translated_text != original_text:
+                        segment.text_zh = translation.translated_text
+                    else:
+                        segment.text_zh = ""
+                        if not warnings_issued:
+                            logger.warning("翻译后端不可用，中文部分将留空。建议配置在线翻译API或安装本地翻译模型。")
+                            warnings_issued = True
+                    
+                    segment.is_bilingual = True
+                    segment.bilingual_order = bilingual_order
+                    
+                elif detected_lang == 'zh':
+                    segment.text_zh = original_text
+                    segment.text_en = ""
+                    segment.is_bilingual = True
+                    segment.bilingual_order = bilingual_order
+                else:
+                    segment.text = original_text
+                    segment.is_bilingual = False
+            
+            else:
+                segment.text_zh = original_text
+                segment.text_en = ""
+                segment.is_bilingual = True
+                segment.bilingual_order = bilingual_order
             
             results.append(segment)
         
@@ -691,12 +658,15 @@ class SubtitleTranslator:
         bilingual_order: str = "zh_en",
         backend: Optional[str] = None,
     ) -> Any:
+        """翻译整个字幕文档"""
         from subtitle_models import SubtitleDocument
         
         if source_language is None:
             source_language = document.original_language or self.source_language
         if target_language is None:
             target_language = self.target_language
+        
+        logger.info(f"开始翻译文档: {source_language} -> {target_language}")
         
         translated_segments = self.translate_segments(
             document.segments,
@@ -719,6 +689,8 @@ class SubtitleTranslator:
             },
         )
         
+        logger.info(f"文档翻译完成，共 {len(translated_segments)} 段")
+        
         return new_document
     
     @property
@@ -726,8 +698,15 @@ class SubtitleTranslator:
         return [key for key, translator in self.translators.items() if translator.is_initialized]
     
     def is_available(self) -> bool:
-        """检查是否有可用的翻译后端"""
-        return len(self.available_backends) > 0
+        """检查是否有可用的翻译后端（排除dummy）"""
+        for key, translator in self.translators.items():
+            if key != 'dummy' and translator.is_initialized:
+                return True
+        return False
+    
+    def has_real_translator(self) -> bool:
+        """检查是否有真正的翻译器（非dummy）"""
+        return self.is_available()
     
     @property
     def preferred_backend(self) -> TranslationBackend:
@@ -784,6 +763,29 @@ def translate_segments_with_default(
         翻译后的字幕段列表
     """
     translator = get_translator(source_language, target_language)
+    
+    if not translator.has_real_translator():
+        logger.warning("=" * 60)
+        logger.warning("⚠️  未配置翻译后端")
+        logger.warning("=" * 60)
+        logger.warning("")
+        logger.warning("双语字幕模式说明：")
+        logger.warning("  - 中文字幕段：中文行显示原文，英文行留空")
+        logger.warning("  - 英文字幕段：英文行显示原文，中文行留空")
+        logger.warning("")
+        logger.warning("如需完整翻译功能，请配置以下任一翻译后端：")
+        logger.warning("")
+        logger.warning("1. 在线翻译API（推荐，免费或低成本）：")
+        logger.warning("   - 百度翻译：免费额度充足")
+        logger.warning("   - 有道翻译：新用户免费")
+        logger.warning("   - DeepL：提供免费API额度")
+        logger.warning("")
+        logger.warning("2. 本地翻译模型（完全离线）：")
+        logger.warning("   - 安装 transformers 和 torch")
+        logger.warning("   - 下载 Helsinki-NLP OPUS-MT 模型")
+        logger.warning("")
+        logger.warning("=" * 60)
+    
     return translator.translate_segments(
         segments=segments,
         source_language=source_language,

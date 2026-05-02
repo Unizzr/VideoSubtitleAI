@@ -86,19 +86,30 @@ class SubtitleExporter:
         if segment.is_bilingual:
             order = bilingual_order or segment.bilingual_order or "zh_en"
             
-            text_zh = segment.text_zh or segment.text
-            text_en = segment.text_en or segment.text
+            text_zh = segment.text_zh
+            text_en = segment.text_en
             
-            if format_type == "ass":
-                if order == "zh_en":
-                    return f"{text_zh}\\N{text_en}"
+            has_zh = bool(text_zh and text_zh.strip())
+            has_en = bool(text_en and text_en.strip())
+            
+            if has_zh and has_en:
+                if format_type == "ass":
+                    if order == "zh_en":
+                        return f"{text_zh}\\N{text_en}"
+                    else:
+                        return f"{text_en}\\N{text_zh}"
                 else:
-                    return f"{text_en}\\N{text_zh}"
+                    if order == "zh_en":
+                        return f"{text_zh}\n{text_en}"
+                    else:
+                        return f"{text_en}\n{text_zh}"
+            
+            elif has_zh:
+                return text_zh
+            elif has_en:
+                return text_en
             else:
-                if order == "zh_en":
-                    return f"{text_zh}\n{text_en}"
-                else:
-                    return f"{text_en}\n{text_zh}"
+                return segment.text
         
         return segment.text
     
