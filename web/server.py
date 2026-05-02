@@ -3,30 +3,38 @@ VideoSubtitleAI Web 版主服务器
 基于 FastAPI 的全栈 Web 应用
 """
 import asyncio
+import json
 import logging
 import shutil
 import uuid
+import traceback
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
+
+PROJECT_ROOT = Path(__file__).parent.parent
+import sys
+sys.path.insert(0, str(PROJECT_ROOT))
 
 from .config import settings
 from .tasks import task_manager, ProcessingTask, TaskStatus, ProcessingStage
 from .processor import processor
 from .websocket_manager import ws_manager, WSMessage, task_progress_monitor
 
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
 
 app = FastAPI(
     title="VideoSubtitleAI - Web版音视频转字幕工具",
@@ -71,14 +79,9 @@ class ProcessOptions(BaseModel):
     embed_gpu: bool = False
 
 
-class EditOperation(BaseModel):
-    operation: str
-    segment_id: int
-    new_text: Optional[str] = None
-    new_start: Optional[float] = None
-    new_end: Optional[float] = None
-    split_time: Optional[float] = None
-    merge_with_next: Optional[bool] = None
+class SaveSubtitlesRequest(BaseModel):
+    segments: List[Dict[str, Any]]
+    output_formats: List[str] = ["srt", "ass", "vtt"]
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -132,9 +135,7 @@ async def get_config():
 
 
 @app.post("/api/upload")
-async def upload_file(
-    file: UploadFile = File(...),
-):
+async def upload_file(file: UploadFile = File(...)):
     file_ext = Path(file.filename).suffix.lower()
     
     if not settings.is_supported_format(file_ext):
@@ -148,17 +149,21 @@ async def upload_file(
     saved_path = settings.UPLOAD_DIR / saved_filename
     
     file_size = 0
-    with open(saved_path, "wb") as buffer:
-        while chunk := await file.read(8192):
-            file_size += len(chunk)
-            buffer.write(chunk)
-            
-            if file_size > settings.MAX_FILE_SIZE:
-                saved_path.unlink(missing_ok=True)
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"文件过大。最大允许: {settings.MAX_FILE_SIZE / (1024*1024):.0f} MB"
-                )
+    try:
+        with open(saved_path, "wb") as buffer:
+            while chunk := await file.read(8192):
+                file_size += len(chunk)
+                buffer.write(chunk)
+                
+                if file_size > settings.MAX_FILE_SIZE:
+                    saved_path.unlink(missing_ok=True)
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"文件过大。最大允许: {settings.MAX_FILE_SIZE / (1024*1024):.0f} MB"
+                    )
+    except Exception as e:
+        saved_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"文件上传失败: {e}")
     
     task = task_manager.create_task(
         input_files=[str(saved_path)],
@@ -170,6 +175,8 @@ async def upload_file(
         }
     )
     
+    print(f"[Server] 文件已上传: {file.filename}, 任务ID: {task.task_id}")
+    
     return {
         "success": True,
         "task_id": task.task_id,
@@ -180,9 +187,7 @@ async def upload_file(
 
 
 @app.post("/api/upload/batch")
-async def upload_batch(
-    files: List[UploadFile] = File(...),
-):
+async def upload_batch(files: List[UploadFile] = File(...)):
     saved_files = []
     errors = []
     
@@ -222,6 +227,7 @@ async def upload_batch(
                 "is_video": settings.is_video_format(file_ext),
             })
         except Exception as e:
+            saved_path.unlink(missing_ok=True)
             errors.append({
                 "filename": file.filename,
                 "error": str(e)
@@ -252,10 +258,7 @@ async def upload_batch(
 
 
 @app.post("/api/process/{task_id}")
-async def start_processing(
-    task_id: str,
-    options: ProcessOptions,
-):
+async def start_processing(task_id: str, options: ProcessOptions):
     task = task_manager.get_task(task_id)
     if not task:
         raise HTTPException(status_code=404, detail=f"任务不存在: {task_id}")
@@ -264,9 +267,10 @@ async def start_processing(
         raise HTTPException(status_code=400, detail="任务正在运行中")
     
     task.options = options.dict()
+    print(f"[Server] 启动处理任务: {task_id}, 模型: {options.model}, 语言: {options.language}")
     
     async def process_wrapper(t: ProcessingTask):
-        monitor_task = asyncio.create_task(task_progress_monitor(t))
+        monitor_task = asyncio.create_task(task_progress_monitor(t, interval=0.3))
         
         try:
             if len(t.input_files) > 1:
@@ -280,6 +284,8 @@ async def start_processing(
                 await monitor_task
             except asyncio.CancelledError:
                 pass
+            except Exception as e:
+                print(f"[Server] Monitor task error: {e}")
     
     asyncio.create_task(
         task_manager.start_task(task_id, process_wrapper)
@@ -348,6 +354,13 @@ async def delete_task(task_id: str):
         except Exception as e:
             logger.warning(f"Failed to delete input file: {file_path}, error: {e}")
     
+    output_dir = settings.OUTPUT_DIR / task_id
+    if output_dir.exists():
+        try:
+            shutil.rmtree(output_dir)
+        except Exception as e:
+            logger.warning(f"Failed to delete output directory: {output_dir}, error: {e}")
+    
     success = task_manager.remove_task(task_id)
     
     return {
@@ -384,60 +397,68 @@ async def download_file(task_id: str, format_type: str):
 
 
 @app.post("/api/editor/{task_id}/save")
-async def save_edited_subtitles(
-    task_id: str,
-    segments: List[Dict[str, Any]],
-):
+async def save_edited_subtitles(task_id: str, request: SaveSubtitlesRequest):
     task = task_manager.get_task(task_id)
     if not task:
         raise HTTPException(status_code=404, detail=f"任务不存在: {task_id}")
     
-    from subtitle_models import SubtitleDocument, SubtitleSegment
-    from subtitle_exporter import SubtitleExporter, create_styled_ass_style
-    
-    doc_segments = []
-    for seg_data in segments:
-        seg = SubtitleSegment(
-            id=seg_data.get('id', 0),
-            start=seg_data.get('start', 0.0),
-            end=seg_data.get('end', 0.0),
-            text=seg_data.get('text', ''),
-            text_zh=seg_data.get('text_zh', ''),
-            text_en=seg_data.get('text_en', ''),
-            is_bilingual=seg_data.get('is_bilingual', False),
-        )
-        doc_segments.append(seg)
-    
-    doc = SubtitleDocument(segments=doc_segments)
-    
-    input_path = Path(task.input_files[0]) if task.input_files else Path("unknown")
-    output_base = settings.OUTPUT_DIR / input_path.stem
-    output_base.mkdir(parents=True, exist_ok=True)
-    
-    base_output = str(output_base / f"{input_path.stem}_edited")
-    
-    exporter = SubtitleExporter()
-    output_files = {}
-    
-    srt_path = exporter.export_to_srt(doc, f"{base_output}.srt")
-    output_files['srt'] = srt_path
-    
-    ass_path = exporter.export_to_ass(doc, f"{base_output}.ass", create_styled_ass_style())
-    output_files['ass'] = ass_path
-    
-    vtt_path = exporter.export_to_vtt(doc, f"{base_output}.vtt")
-    output_files['vtt'] = vtt_path
-    
-    task.output_files.update(output_files)
-    
-    if task.result is None:
-        task.result = {}
-    task.result['edited_subtitles'] = True
-    
-    return {
-        "success": True,
-        "output_files": output_files,
-    }
+    try:
+        from subtitle_models import SubtitleDocument, SubtitleSegment, create_document_from_segments
+        from subtitle_exporter import SubtitleExporter, create_styled_ass_style
+        
+        doc_segments = []
+        for seg_data in request.segments:
+            seg = SubtitleSegment(
+                id=seg_data.get('id', 0),
+                start=seg_data.get('start', 0.0),
+                end=seg_data.get('end', 0.0),
+                text=seg_data.get('text', ''),
+                text_zh=seg_data.get('text_zh', ''),
+                text_en=seg_data.get('text_en', ''),
+                is_bilingual=seg_data.get('is_bilingual', False),
+            )
+            doc_segments.append(seg)
+        
+        doc = SubtitleDocument(segments=doc_segments)
+        
+        input_path = Path(task.input_files[0]) if task.input_files else Path("unknown")
+        
+        output_dir = settings.OUTPUT_DIR / task_id
+        output_dir.mkdir(parents=True, exist_ok=True)
+        
+        base_output = str(output_dir / f"{input_path.stem}_edited")
+        
+        exporter = SubtitleExporter()
+        output_files = {}
+        
+        if 'srt' in request.output_formats:
+            srt_path = exporter.export_to_srt(doc, f"{base_output}.srt")
+            output_files['srt'] = srt_path
+        
+        if 'ass' in request.output_formats:
+            style = create_styled_ass_style()
+            ass_path = exporter.export_to_ass(doc, f"{base_output}.ass", style)
+            output_files['ass'] = ass_path
+        
+        if 'vtt' in request.output_formats:
+            vtt_path = exporter.export_to_vtt(doc, f"{base_output}.vtt")
+            output_files['vtt'] = vtt_path
+        
+        task.output_files.update(output_files)
+        
+        if task.result is None:
+            task.result = {}
+        task.result['edited_subtitles'] = True
+        
+        return {
+            "success": True,
+            "output_files": output_files,
+        }
+        
+    except Exception as e:
+        error_msg = f"{str(e)}\n{traceback.format_exc()}"
+        print(f"[Server] 保存编辑字幕失败: {error_msg}")
+        raise HTTPException(status_code=500, detail=f"保存失败: {e}")
 
 
 @app.websocket("/ws/{task_id}")
@@ -450,23 +471,31 @@ async def websocket_endpoint(websocket: WebSocket, task_id: str):
             await ws_manager.send_task_progress(task)
         
         while True:
-            data = await websocket.receive_text()
             try:
-                message = WSMessage.from_json(data)
-                
-                if message.type == "ping":
-                    await ws_manager._send_to_websocket(
-                        websocket, 
-                        WSMessage(type="pong", task_id=task_id)
-                    )
+                data = await websocket.receive_text()
+                try:
+                    msg_data = json.loads(data)
+                    msg_type = msg_data.get("type")
                     
-            except json.JSONDecodeError:
-                logger.warning(f"Invalid WebSocket message: {data}")
+                    if msg_type == "ping":
+                        await ws_manager._send_to_websocket(
+                            websocket,
+                            WSMessage(type="pong", task_id=task_id)
+                        )
+                    elif msg_type == "get_status" and task:
+                        await ws_manager.send_task_progress(task)
+                        
+                except json.JSONDecodeError:
+                    pass
+                    
+            except WebSocketDisconnect:
+                break
                 
     except WebSocketDisconnect:
-        await ws_manager.disconnect(websocket, task_id)
+        pass
     except Exception as e:
-        logger.error(f"WebSocket error: {e}")
+        print(f"[WebSocket] Error: {e}")
+    finally:
         await ws_manager.disconnect(websocket, task_id)
 
 
@@ -482,25 +511,30 @@ async def websocket_broadcast(websocket: WebSocket):
             data = await websocket.receive_text()
             
     except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        print(f"[WebSocket Broadcast] Error: {e}")
+    finally:
         await ws_manager.disconnect(websocket, 'broadcast')
 
 
 @app.on_event("startup")
 async def startup_event():
-    logger.info("=" * 60)
-    logger.info("  VideoSubtitleAI Web 版启动中...")
-    logger.info("=" * 60)
-    logger.info(f"  上传目录: {settings.UPLOAD_DIR}")
-    logger.info(f"  输出目录: {settings.OUTPUT_DIR}")
-    logger.info(f"  临时目录: {settings.TEMP_DIR}")
-    logger.info(f"  支持格式: {settings.SUPPORTED_AUDIO_FORMATS + settings.SUPPORTED_VIDEO_FORMATS}")
-    logger.info(f"  最大文件大小: {settings.MAX_FILE_SIZE / (1024*1024):.0f} MB")
-    logger.info(f"  最大并发任务: {settings.MAX_CONCURRENT_TASKS}")
-    logger.info("=" * 60)
-    logger.info("  访问地址: http://localhost:8000")
-    logger.info("=" * 60)
+    print("=" * 70)
+    print("  VideoSubtitleAI Web 版启动中...")
+    print("=" * 70)
+    print(f"  项目根目录: {PROJECT_ROOT}")
+    print(f"  Web目录: {web_dir}")
+    print(f"  上传目录: {settings.UPLOAD_DIR}")
+    print(f"  输出目录: {settings.OUTPUT_DIR}")
+    print(f"  支持格式: {settings.SUPPORTED_AUDIO_FORMATS + settings.SUPPORTED_VIDEO_FORMATS}")
+    print(f"  最大文件: {settings.MAX_FILE_SIZE / (1024*1024):.0f} MB")
+    print("=" * 70)
+    print("  访问地址: http://localhost:8000")
+    print("  API文档:  http://localhost:8000/docs")
+    print("=" * 70)
 
 
 @app.on_event("shutdown")
 async def shutdown_event():
-    logger.info("VideoSubtitleAI Web 版正在关闭...")
+    print("VideoSubtitleAI Web 版正在关闭...")

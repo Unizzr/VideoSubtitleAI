@@ -64,7 +64,7 @@ class VideoSubtitleApp {
         fileSize.textContent = this.formatFileSize(file.size);
         
         uploadArea.classList.add('hidden');
-        fileInfo.classList.remove('hidden');
+        fileInfo.classList.add('visible');
         startButton.disabled = false;
 
         this.showNotification('文件已选择: ' + file.name, 'success');
@@ -84,7 +84,7 @@ class VideoSubtitleApp {
         fileSize.textContent = '';
         
         uploadArea.classList.remove('hidden');
-        fileInfo.classList.add('hidden');
+        fileInfo.classList.remove('visible');
         startButton.disabled = true;
         fileInput.value = '';
     }
@@ -126,7 +126,7 @@ class VideoSubtitleApp {
             this.showNotification('错误: ' + error.message, 'error');
             startButton.disabled = false;
             startButton.classList.remove('button-loading');
-            startButton.innerHTML = '<i class="ri-play-circle-line mr-2"></i>开始处理';
+            startButton.innerHTML = '<i class="ri-play-circle-line"></i>开始处理';
         }
     }
 
@@ -136,9 +136,9 @@ class VideoSubtitleApp {
         const fileInfo = document.getElementById('fileInfo');
         const uploadArea = document.getElementById('uploadArea');
 
-        progressSection.classList.remove('hidden');
-        resultSection.classList.add('hidden');
-        fileInfo.classList.add('hidden');
+        progressSection.classList.add('visible');
+        resultSection.classList.remove('visible');
+        fileInfo.classList.remove('visible');
         uploadArea.classList.add('hidden');
 
         this.resetProgressUI();
@@ -217,25 +217,32 @@ class VideoSubtitleApp {
         
         if (data.status === 'completed') {
             taskStatus.textContent = '已完成';
-            taskStatus.className = 'font-medium text-green-600';
+            taskStatus.className = 'value green';
         } else if (data.status === 'failed') {
             taskStatus.textContent = '失败';
-            taskStatus.className = 'font-medium text-red-600';
+            taskStatus.className = 'value red';
         } else if (data.status === 'cancelled') {
             taskStatus.textContent = '已取消';
-            taskStatus.className = 'font-medium text-yellow-600';
+            taskStatus.className = 'value yellow';
         } else {
             taskStatus.textContent = '处理中';
-            taskStatus.className = 'font-medium text-blue-600';
+            taskStatus.className = 'value blue';
         }
 
         if (progress.logs && progress.logs.length > 0) {
             const logContainer = document.getElementById('logContainer');
             const lastLog = progress.logs[progress.logs.length - 1];
-            if (!logContainer.textContent.includes(lastLog)) {
+            const logLines = logContainer.querySelectorAll('p');
+            let found = false;
+            for (let line of logLines) {
+                if (line.textContent === lastLog) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
                 const p = document.createElement('p');
                 p.textContent = lastLog;
-                p.className = 'log-entry';
                 logContainer.appendChild(p);
                 logContainer.scrollTop = logContainer.scrollHeight;
             }
@@ -254,7 +261,6 @@ class VideoSubtitleApp {
         const logContainer = document.getElementById('logContainer');
         const p = document.createElement('p');
         p.textContent = data.message;
-        p.className = 'log-entry';
         logContainer.appendChild(p);
         logContainer.scrollTop = logContainer.scrollHeight;
     }
@@ -293,7 +299,6 @@ class VideoSubtitleApp {
         const outlineColor = document.getElementById('outlineColor');
         const outlineWidth = document.getElementById('outlineWidth');
         const positionSelect = document.getElementById('positionSelect');
-        const marginV = document.getElementById('marginV');
 
         const formatCheckboxes = document.querySelectorAll('input[name="format"]:checked');
         const formats = Array.from(formatCheckboxes).map(cb => cb.value);
@@ -310,7 +315,7 @@ class VideoSubtitleApp {
             outline_color: outlineColor.value,
             outline_width: parseInt(outlineWidth.value) || 2,
             position: positionSelect.value,
-            margin_v: parseInt(marginV.value) || 40,
+            margin_v: 40,
             embed_quality: 'high',
             embed_gpu: false
         };
@@ -339,8 +344,8 @@ class VideoSubtitleApp {
         const downloadList = document.getElementById('downloadList');
         const editButton = document.getElementById('editButton');
 
-        progressSection.classList.add('hidden');
-        resultSection.classList.remove('hidden');
+        progressSection.classList.remove('visible');
+        resultSection.classList.add('visible');
 
         if (task.result) {
             resultLanguage.textContent = task.result.language_name || '未知';
@@ -357,6 +362,7 @@ class VideoSubtitleApp {
                 'srt': 'SRT 字幕',
                 'ass': 'ASS 字幕',
                 'vtt': 'VTT 字幕',
+                'embedded': '带字幕视频',
                 'embedded_video': '带字幕视频'
             };
 
@@ -364,26 +370,27 @@ class VideoSubtitleApp {
                 'srt': 'ri-file-text-line',
                 'ass': 'ri-file-3-line',
                 'vtt': 'ri-file-code-line',
+                'embedded': 'ri-video-download-line',
                 'embedded_video': 'ri-video-download-line'
             };
 
             for (const [format, path] of Object.entries(task.output_files)) {
                 const item = document.createElement('a');
                 item.href = `/api/download/${this.taskId}/${format}`;
-                item.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors';
+                item.className = 'download-item';
                 
                 const formatName = formatNames[format] || format.toUpperCase();
                 const iconClass = formatIcons[format] || 'ri-file-line';
                 
                 item.innerHTML = `
-                    <div class="flex items-center">
-                        <i class="${iconClass} text-blue-600 text-xl mr-3"></i>
-                        <div>
-                            <p class="font-medium text-gray-900">${formatName}</p>
-                            <p class="text-xs text-gray-500">${this.extractFilename(path)}</p>
+                    <div class="download-item-left">
+                        <i class="${iconClass}"></i>
+                        <div class="download-item-details">
+                            <p class="name">${formatName}</p>
+                            <p class="hint">${this.extractFilename(path)}</p>
                         </div>
                     </div>
-                    <i class="ri-download-line text-gray-400"></i>
+                    <i class="ri-download-line download-icon"></i>
                 `;
                 
                 downloadList.appendChild(item);
@@ -392,9 +399,9 @@ class VideoSubtitleApp {
 
         if (Object.keys(task.output_files || {}).length > 0) {
             editButton.href = `/editor?task_id=${this.taskId}`;
-            editButton.classList.remove('hidden');
+            editButton.style.display = 'inline-flex';
         } else {
-            editButton.classList.add('hidden');
+            editButton.style.display = 'none';
         }
 
         this.showNotification('处理完成！', 'success');
@@ -439,39 +446,42 @@ class VideoSubtitleApp {
         const taskList = document.getElementById('taskList');
         
         if (tasks.length === 0) {
-            taskList.innerHTML = '<p class="text-gray-500 text-center py-4">暂无任务记录</p>';
+            taskList.innerHTML = '<p class="empty">暂无任务记录</p>';
             return;
         }
 
         taskList.innerHTML = '';
 
-        const statusIcons = {
-            'pending': 'ri-time-line text-gray-400',
-            'queued': 'ri-time-line text-yellow-500',
-            'processing': 'ri-loader-4-line text-blue-500 animate-spin',
-            'completed': 'ri-checkbox-circle-line text-green-500',
-            'failed': 'ri-close-circle-line text-red-500',
-            'cancelled': 'ri-stop-circle-line text-yellow-500'
-        };
-
         for (const task of tasks) {
             const item = document.createElement('div');
-            item.className = 'flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer';
+            item.className = 'task-item';
             
-            const iconClass = statusIcons[task.status] || 'ri-question-line text-gray-400';
+            let iconClass = '';
+            if (task.status === 'completed') {
+                iconClass = 'ri-checkbox-circle-line completed';
+            } else if (task.status === 'failed') {
+                iconClass = 'ri-close-circle-line failed';
+            } else if (task.status === 'cancelled') {
+                iconClass = 'ri-stop-circle-line cancelled';
+            } else if (task.status === 'processing') {
+                iconClass = 'ri-loader-4-line processing';
+            } else {
+                iconClass = 'ri-time-line pending';
+            }
+            
             const statusText = this.getStatusText(task.status);
             
             item.innerHTML = `
-                <div class="flex items-center">
-                    <i class="${iconClass} text-xl mr-3"></i>
-                    <div>
-                        <p class="font-medium text-gray-900 text-sm">${this.getTaskFilename(task)}</p>
-                        <p class="text-xs text-gray-500">${statusText} · ${this.formatDuration(task.duration || 0)}</p>
+                <div class="task-item-left">
+                    <i class="${iconClass}"></i>
+                    <div class="task-item-details">
+                        <p class="filename">${this.getTaskFilename(task)}</p>
+                        <p class="meta">${statusText} · ${this.formatDuration(task.duration || 0)}</p>
                     </div>
                 </div>
-                <div class="flex items-center space-x-2">
+                <div class="task-item-actions">
                     ${task.status === 'completed' ? `
-                        <button onclick="app.downloadAllTaskFiles('${task.task_id}')" class="p-1 text-blue-600 hover:bg-blue-50 rounded" title="下载">
+                        <button onclick="app.downloadAllTaskFiles('${task.task_id}')" class="task-action-btn" title="下载">
                             <i class="ri-download-line"></i>
                         </button>
                     ` : ''}
@@ -548,13 +558,13 @@ class VideoSubtitleApp {
         const startButton = document.getElementById('startButton');
         const fileInput = document.getElementById('fileInput');
 
-        progressSection.classList.add('hidden');
-        resultSection.classList.add('hidden');
-        fileInfo.classList.add('hidden');
+        progressSection.classList.remove('visible');
+        resultSection.classList.remove('visible');
+        fileInfo.classList.remove('visible');
         uploadArea.classList.remove('hidden');
         startButton.disabled = true;
         startButton.classList.remove('button-loading');
-        startButton.innerHTML = '<i class="ri-play-circle-line mr-2"></i>开始处理';
+        startButton.innerHTML = '<i class="ri-play-circle-line"></i>开始处理';
         fileInput.value = '';
 
         this.resetProgressUI();
@@ -586,31 +596,39 @@ class VideoSubtitleApp {
         const notification = document.getElementById('notification');
         const notificationIcon = document.getElementById('notificationIcon');
         const notificationText = document.getElementById('notificationText');
+        const notificationContent = notification.querySelector('.notification-content');
 
         const icons = {
-            'info': 'ri-information-line text-blue-500',
-            'success': 'ri-checkbox-circle-line text-green-500',
-            'error': 'ri-error-warning-line text-red-500',
-            'warning': 'ri-alert-line text-yellow-500'
+            'info': 'ri-information-line',
+            'success': 'ri-checkbox-circle-line',
+            'error': 'ri-error-warning-line',
+            'warning': 'ri-alert-line'
         };
 
-        const borders = {
-            'info': 'border-l-blue-500',
-            'success': 'border-l-green-500',
-            'error': 'border-l-red-500',
-            'warning': 'border-l-yellow-500'
+        const types = {
+            'info': 'info',
+            'success': 'success',
+            'error': 'error',
+            'warning': 'warning'
+        };
+
+        const iconColors = {
+            'info': '#3b82f6',
+            'success': '#22c55e',
+            'error': '#ef4444',
+            'warning': '#eab308'
         };
 
         notificationText.textContent = message;
-        notificationIcon.className = icons[type] + ' text-xl mr-3';
+        notificationIcon.className = icons[type];
+        notificationIcon.style.color = iconColors[type];
         
-        const notificationDiv = notification.querySelector('div');
-        notificationDiv.className = `bg-white rounded-lg shadow-lg p-4 border-l-4 ${borders[type]} flex items-center`;
+        notificationContent.className = `notification-content ${types[type]}`;
 
-        notification.classList.remove('hidden');
+        notification.classList.add('visible');
 
         setTimeout(() => {
-            notification.classList.add('hidden');
+            notification.classList.remove('visible');
         }, 3000);
     }
 }
