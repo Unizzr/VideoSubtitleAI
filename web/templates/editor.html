@@ -8,32 +8,135 @@
     <link rel="stylesheet" href="/static/css/style.css">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/editor.css">
+    <style>
+        .left-panel {
+            width: 300px;
+            min-width: 300px;
+            max-width: 300px;
+        }
+        
+        .main-content {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .video-container {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+        
+        .control-bar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.9) 100%);
+        }
+        
+        .subtitle-overlay {
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+        }
+        
+        .section-header {
+            background: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 100%);
+        }
+        
+        .preview-box {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        }
+        
+        .action-grid button {
+            transition: all 0.2s ease;
+        }
+        
+        .action-grid button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .action-grid button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .time-col {
+            width: 120px;
+            min-width: 120px;
+        }
+        
+        .index-col {
+            width: 60px;
+            min-width: 60px;
+        }
+        
+        .checkbox-col {
+            width: 50px;
+            min-width: 50px;
+        }
+        
+        .action-col {
+            width: 140px;
+            min-width: 140px;
+        }
+        
+        .text-col {
+            min-width: 200px;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
+        }
+        
+        .nav-btn {
+            transition: all 0.2s ease;
+        }
+        
+        .nav-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+        }
+        
+        .nav-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
-<body class="bg-gray-100 min-h-screen">
-    <nav class="bg-white shadow-sm border-b border-gray-200">
-        <div class="max-w-full mx-auto px-4">
-            <div class="flex justify-between h-14">
-                <div class="flex items-center">
-                    <a href="/" class="flex items-center mr-6">
+<body class="bg-gray-100 min-h-screen overflow-hidden">
+    <nav class="bg-white shadow-sm border-b border-gray-200 h-14 flex-shrink-0">
+        <div class="max-w-full mx-auto px-4 h-full">
+            <div class="flex justify-between items-center h-full">
+                <div class="flex items-center space-x-4">
+                    <a href="/" class="flex items-center mr-4">
                         <i class="ri-subtitle-line text-xl text-blue-600 mr-2"></i>
                         <span class="text-lg font-bold text-gray-900">VideoSubtitleAI</span>
                     </a>
-                    <span class="text-sm text-gray-500">字幕编辑器</span>
+                    <div class="h-6 w-px bg-gray-300"></div>
+                    <span class="text-sm text-gray-500 font-medium">字幕编辑器</span>
                 </div>
-                <div class="flex items-center space-x-3">
-                    <button id="undoButton" class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <div class="flex items-center space-x-2">
+                    <button id="undoButton" class="nav-btn p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed" disabled>
                         <i class="ri-arrow-go-back-line text-lg"></i>
                     </button>
-                    <button id="redoButton" class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                    <button id="redoButton" class="nav-btn p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed" disabled>
                         <i class="ri-arrow-go-forward-line text-lg"></i>
                     </button>
-                    <div class="h-6 w-px bg-gray-300"></div>
-                    <button id="saveButton" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors">
-                        <i class="ri-save-line mr-1"></i>
+                    <div class="h-6 w-px bg-gray-300 mx-2"></div>
+                    <button id="saveButton" class="nav-btn bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center">
+                        <i class="ri-save-line mr-1.5"></i>
                         保存
                     </button>
-                    <button id="exportButton" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors">
-                        <i class="ri-download-line mr-1"></i>
+                    <button id="exportButton" class="nav-btn bg-green-600 text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors flex items-center">
+                        <i class="ri-download-line mr-1.5"></i>
                         导出
                     </button>
                 </div>
@@ -41,166 +144,216 @@
         </div>
     </nav>
 
-    <div class="flex h-[calc(100vh-3.5rem)]">
-        <div class="w-80 bg-white border-r border-gray-200 flex flex-col">
-            <div class="p-4 border-b border-gray-200">
-                <h3 class="font-medium text-gray-900 mb-3">字幕样式</h3>
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs text-gray-600 mb-1">字体大小</label>
-                        <input type="number" id="editorFontSize" value="48" min="12" max="120"
-                               class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs text-gray-600 mb-1">字体颜色</label>
-                            <input type="color" id="editorFontColor" value="#FFFFFF"
-                                   class="w-full h-8 border border-gray-300 rounded cursor-pointer">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-600 mb-1">描边颜色</label>
-                            <input type="color" id="editorOutlineColor" value="#000000"
-                                   class="w-full h-8 border border-gray-300 rounded cursor-pointer">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-600 mb-1">位置</label>
-                        <select id="editorPosition" class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
-                            <option value="bottom">底部</option>
-                            <option value="middle">中间</option>
-                            <option value="top">顶部</option>
-                        </select>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs text-gray-600 mb-1">描边宽度</label>
-                            <input type="number" id="editorOutlineWidth" value="2" min="0" max="10"
-                                   class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-600 mb-1">垂直边距</label>
-                            <input type="number" id="editorMarginV" value="40" min="0" max="200"
-                                   class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs text-gray-600 mb-1">预览样式</label>
-                        <div id="stylePreview" class="bg-gray-800 p-3 rounded text-center">
-                            <span id="previewText" class="text-white" style="font-size: 24px; text-shadow: 2px 2px 0 #000;">
-                                示例字幕文字
-                            </span>
-                        </div>
-                    </div>
+    <div class="flex h-[calc(100vh-3.5rem)] overflow-hidden">
+        <div class="left-panel bg-white border-r border-gray-200 flex flex-col overflow-hidden">
+            <div class="section-header px-4 py-3 border-b border-gray-200 flex-shrink-0">
+                <div class="flex items-center space-x-2">
+                    <i class="ri-palette-line text-blue-600"></i>
+                    <h3 class="font-semibold text-gray-800">字幕样式</h3>
                 </div>
             </div>
             
-            <div class="p-4 border-b border-gray-200">
-                <h3 class="font-medium text-gray-900 mb-3">快捷操作</h3>
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="mergeSelected" class="bg-gray-100 text-gray-700 px-3 py-2 rounded text-sm hover:bg-gray-200 transition-colors disabled:opacity-50" disabled>
-                        <i class="ri-merge-cells-horizontal-line mr-1"></i>
-                        合并
-                    </button>
-                    <button id="splitSelected" class="bg-gray-100 text-gray-700 px-3 py-2 rounded text-sm hover:bg-gray-200 transition-colors disabled:opacity-50" disabled>
-                        <i class="ri-split-cells-horizontal-line mr-1"></i>
-                        拆分
-                    </button>
-                    <button id="shiftEarlier" class="bg-gray-100 text-gray-700 px-3 py-2 rounded text-sm hover:bg-gray-200 transition-colors">
-                        <i class="ri-arrow-left-line mr-1"></i>
-                        提前
-                    </button>
-                    <button id="shiftLater" class="bg-gray-100 text-gray-700 px-3 py-2 rounded text-sm hover:bg-gray-200 transition-colors">
-                        <i class="ri-arrow-right-line mr-1"></i>
-                        延后
-                    </button>
-                </div>
-                <div class="mt-3">
-                    <label class="block text-xs text-gray-600 mb-1">移位秒数</label>
-                    <input type="number" id="shiftSeconds" value="0.5" step="0.1" min="0.1" max="10"
-                           class="w-full border border-gray-300 rounded px-2 py-1 text-sm">
-                </div>
-            </div>
-
-            <div class="flex-1 overflow-y-auto p-4">
-                <h3 class="font-medium text-gray-900 mb-3">统计信息</h3>
-                <div class="space-y-2 text-sm text-gray-600">
-                    <div class="flex justify-between">
-                        <span>字幕段数</span>
-                        <span id="statSegments" class="font-medium text-gray-900">0</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span>总字数</span>
-                        <span id="statCharacters" class="font-medium text-gray-900">0</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span>总时长</span>
-                        <span id="statDuration" class="font-medium text-gray-900">00:00:00</span>
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-2">字体大小</label>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="editorFontSize" value="48" min="12" max="120"
+                               class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <span class="text-xs text-gray-500">px</span>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <div class="flex-1 flex flex-col">
-            <div class="bg-gray-900 p-4 flex items-center justify-center">
-                <div id="videoPreview" class="relative bg-black w-full max-w-3xl aspect-video">
-                    <div class="absolute inset-0 flex items-center justify-center">
-                        <div class="text-gray-500 text-center">
-                            <i class="ri-video-line text-5xl mb-2"></i>
-                            <p class="text-sm">视频预览区域</p>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">字体颜色</label>
+                        <div class="flex items-center space-x-2">
+                            <input type="color" id="editorFontColor" value="#FFFFFF"
+                                   class="w-10 h-10 border border-gray-300 rounded-lg cursor-pointer p-1">
+                            <span id="fontColorValue" class="text-xs text-gray-500 font-mono">#FFFFFF</span>
                         </div>
                     </div>
-                    <div id="subtitleOverlay" class="absolute bottom-8 left-0 right-0 text-center px-8">
-                        <span id="currentSubtitleText" class="inline-block px-4 py-2 text-white text-2xl"
-                              style="text-shadow: 2px 2px 4px rgba(0,0,0,0.8);">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">描边颜色</label>
+                        <div class="flex items-center space-x-2">
+                            <input type="color" id="editorOutlineColor" value="#000000"
+                                   class="w-10 h-10 border border-gray-300 rounded-lg cursor-pointer p-1">
+                            <span id="outlineColorValue" class="text-xs text-gray-500 font-mono">#000000</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">描边宽度</label>
+                        <input type="number" id="editorOutlineWidth" value="2" min="0" max="10"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-2">垂直边距</label>
+                        <input type="number" id="editorMarginV" value="40" min="0" max="200"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-2">字幕位置</label>
+                    <select id="editorPosition" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="bottom">底部</option>
+                        <option value="middle">中间</option>
+                        <option value="top">顶部</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-2">样式预览</label>
+                    <div id="stylePreview" class="preview-box p-4 rounded-lg text-center min-h-[80px] flex items-center justify-center">
+                        <span id="previewText" class="text-white" style="font-size: 24px; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;">
+                            示例字幕文字
                         </span>
                     </div>
                 </div>
             </div>
+            
+            <div class="section-header px-4 py-3 border-t border-gray-200 flex-shrink-0">
+                <div class="flex items-center space-x-2">
+                    <i class="ri-tools-line text-purple-600"></i>
+                    <h3 class="font-semibold text-gray-800">快捷操作</h3>
+                </div>
+            </div>
+            
+            <div class="p-4 flex-shrink-0">
+                <div class="action-grid grid grid-cols-2 gap-2 mb-3">
+                    <button id="mergeSelected" class="bg-gray-100 text-gray-700 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-200 disabled:opacity-50 flex items-center justify-center" disabled>
+                        <i class="ri-merge-cells-horizontal-line mr-1.5"></i>
+                        合并
+                    </button>
+                    <button id="splitSelected" class="bg-gray-100 text-gray-700 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-200 disabled:opacity-50 flex items-center justify-center" disabled>
+                        <i class="ri-split-cells-horizontal-line mr-1.5"></i>
+                        拆分
+                    </button>
+                    <button id="shiftEarlier" class="bg-gray-100 text-gray-700 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-200 flex items-center justify-center">
+                        <i class="ri-arrow-left-line mr-1.5"></i>
+                        提前
+                    </button>
+                    <button id="shiftLater" class="bg-gray-100 text-gray-700 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-gray-200 flex items-center justify-center">
+                        <i class="ri-arrow-right-line mr-1.5"></i>
+                        延后
+                    </button>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1.5">移位秒数</label>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="shiftSeconds" value="0.5" step="0.1" min="0.1" max="10"
+                               class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <span class="text-xs text-gray-500">秒</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section-header px-4 py-3 border-t border-gray-200 flex-shrink-0">
+                <div class="flex items-center space-x-2">
+                    <i class="ri-bar-chart-box-line text-green-600"></i>
+                    <h3 class="font-semibold text-gray-800">统计信息</h3>
+                </div>
+            </div>
+            
+            <div class="p-4 flex-shrink-0 space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-gray-600">字幕段数</span>
+                    <span id="statSegments" class="text-sm font-semibold text-gray-900 bg-gray-100 px-2 py-0.5 rounded">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-gray-600">总字数</span>
+                    <span id="statCharacters" class="text-sm font-semibold text-gray-900 bg-gray-100 px-2 py-0.5 rounded">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-gray-600">总时长</span>
+                    <span id="statDuration" class="text-sm font-semibold text-gray-900 bg-gray-100 px-2 py-0.5 rounded font-mono">00:00:00</span>
+                </div>
+            </div>
+        </div>
 
-            <div class="bg-gray-100 px-4 py-2 border-b border-gray-200">
-                <div class="flex items-center space-x-4">
-                    <button id="playPauseButton" class="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors">
+        <div class="main-content flex flex-col overflow-hidden">
+            <div class="video-container flex flex-col flex-shrink-0">
+                <div id="videoPreview" class="relative w-full aspect-video max-h-[45vh] flex items-center justify-center overflow-hidden">
+                    <div id="videoPlaceholder" class="absolute inset-0 flex items-center justify-center">
+                        <div class="text-gray-400 text-center">
+                            <i class="ri-video-line text-6xl mb-3 opacity-50"></i>
+                            <p class="text-lg">视频预览区域</p>
+                            <p class="text-sm mt-1 opacity-70">处理完成后可播放视频</p>
+                        </div>
+                    </div>
+                    <video id="videoPlayer" class="w-full h-full object-contain" style="display: none;"></video>
+                    
+                    <div id="subtitleOverlay" class="absolute left-0 right-0 px-8 text-center pointer-events-none" style="bottom: 60px;">
+                        <div id="currentSubtitleText" class="inline-block text-white text-2xl font-medium subtitle-overlay" style="display: none;"></div>
+                    </div>
+                </div>
+                
+                <div class="control-bar px-4 py-3 flex items-center space-x-4">
+                    <button id="playPauseButton" class="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center hover:bg-blue-700 transition-colors flex-shrink-0">
                         <i class="ri-play-fill text-xl"></i>
                     </button>
                     <div class="flex-1">
                         <input type="range" id="timeSlider" min="0" max="100" value="0" 
-                               class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+                               class="w-full h-2 bg-gray-600 rounded-lg appearance-none cursor-pointer">
                     </div>
-                    <span id="timeDisplay" class="text-sm text-gray-600 font-mono">00:00:00 / 00:00:00</span>
+                    <span id="timeDisplay" class="text-sm text-gray-300 font-mono flex-shrink-0">00:00:00 / 00:00:00</span>
                 </div>
             </div>
 
-            <div class="flex-1 overflow-hidden flex flex-col bg-white">
-                <div class="px-4 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
-                    <span class="text-sm font-medium text-gray-700">字幕列表</span>
+            <div class="flex-1 overflow-hidden flex flex-col bg-white border-t border-gray-200">
+                <div class="px-4 py-2.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+                    <div class="flex items-center space-x-3">
+                        <i class="ri-list-check text-gray-500"></i>
+                        <span class="text-sm font-semibold text-gray-700">字幕列表</span>
+                    </div>
                     <div class="flex items-center space-x-2">
-                        <input type="text" id="searchInput" placeholder="搜索字幕..."
-                               class="border border-gray-300 rounded px-3 py-1 text-sm w-48">
-                        <button id="searchButton" class="p-1 text-gray-600 hover:text-gray-900">
-                            <i class="ri-search-line"></i>
-                        </button>
+                        <input type="checkbox" id="selectAll" class="rounded text-blue-600">
+                        <label for="selectAll" class="text-xs text-gray-500 cursor-pointer">全选</label>
+                        <div class="h-4 w-px bg-gray-300 mx-2"></div>
+                        <div class="relative">
+                            <input type="text" id="searchInput" placeholder="搜索字幕..."
+                                   class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm w-48 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <button id="searchButton" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                                <i class="ri-search-line"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 
-                <div class="flex-1 overflow-y-auto">
+                <div class="flex-1 overflow-auto">
                     <table class="w-full">
-                        <thead class="bg-gray-50 sticky top-0">
-                            <tr>
-                                <th class="w-12 px-2 py-2 text-left text-xs font-medium text-gray-500">
-                                    <input type="checkbox" id="selectAll" class="rounded">
+                        <thead class="bg-gray-50 sticky top-0 z-10">
+                            <tr class="border-b border-gray-200">
+                                <th class="checkbox-col px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    选择
                                 </th>
-                                <th class="w-16 px-2 py-2 text-left text-xs font-medium text-gray-500">#</th>
-                                <th class="w-40 px-2 py-2 text-left text-xs font-medium text-gray-500">开始时间</th>
-                                <th class="w-40 px-2 py-2 text-left text-xs font-medium text-gray-500">结束时间</th>
-                                <th class="px-2 py-2 text-left text-xs font-medium text-gray-500">字幕文本</th>
-                                <th class="w-24 px-2 py-2 text-left text-xs font-medium text-gray-500">操作</th>
+                                <th class="index-col px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    #
+                                </th>
+                                <th class="time-col px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    开始时间
+                                </th>
+                                <th class="time-col px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    结束时间
+                                </th>
+                                <th class="text-col px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    字幕文本
+                                </th>
+                                <th class="action-col px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                                    操作
+                                </th>
                             </tr>
                         </thead>
-                        <tbody id="subtitleList" class="divide-y divide-gray-200">
+                        <tbody id="subtitleList" class="divide-y divide-gray-100">
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-gray-500">
-                                    <i class="ri-loader-4-line animate-spin text-2xl mb-2"></i>
-                                    <p>加载字幕数据中...</p>
+                                <td colspan="6" class="px-4 py-12 text-center text-gray-500">
+                                    <div class="flex flex-col items-center">
+                                        <i class="ri-loader-4-line animate-spin text-3xl mb-3 text-blue-500"></i>
+                                        <p class="text-base font-medium">加载字幕数据中...</p>
+                                        <p class="text-sm text-gray-400 mt-1">请稍候</p>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>
@@ -212,24 +365,32 @@
 
     <div id="splitModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
         <div class="bg-white rounded-xl shadow-2xl p-6 w-96">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">拆分段</h3>
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">当前段时间范围</label>
-                    <p id="splitTimeRange" class="text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded">00:00:00 - 00:00:00</p>
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
+                    <i class="ri-scissors-line text-orange-600 text-xl"></i>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">拆分时间点</label>
+                    <h3 class="text-lg font-semibold text-gray-900">拆分字幕</h3>
+                    <p class="text-sm text-gray-500">指定时间点拆分为两条字幕</p>
+                </div>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">当前字幕时间范围</label>
+                    <p id="splitTimeRange" class="text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded-lg font-mono">00:00:00.000 - 00:00:00.000</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">拆分时间点</label>
                     <input type="text" id="splitTimeInput" placeholder="00:00:05.000"
-                           class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                    <p class="text-xs text-gray-500 mt-1">格式: 时:分:秒.毫秒 (如: 00:00:05.000)</p>
+                           class="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono">
+                    <p class="text-xs text-gray-500 mt-1.5">格式: 时:分:秒.毫秒 (如: 00:00:05.000)</p>
                 </div>
             </div>
             <div class="flex justify-end space-x-3 mt-6">
-                <button id="cancelSplit" class="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
+                <button id="cancelSplit" class="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 font-medium">
                     取消
                 </button>
-                <button id="confirmSplit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                <button id="confirmSplit" class="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 font-medium">
                     确认拆分
                 </button>
             </div>
@@ -238,31 +399,47 @@
 
     <div id="exportModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
         <div class="bg-white rounded-xl shadow-2xl p-6 w-96">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">导出字幕</h3>
-            <div class="space-y-4">
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                    <i class="ri-download-line text-green-600 text-xl"></i>
+                </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">导出格式</label>
-                    <div class="space-y-2">
-                        <label class="flex items-center">
-                            <input type="radio" name="exportFormat" value="srt" checked class="text-blue-600">
-                            <span class="ml-2">SRT (最通用)</span>
-                        </label>
-                        <label class="flex items-center">
-                            <input type="radio" name="exportFormat" value="ass" class="text-blue-600">
-                            <span class="ml-2">ASS (支持样式)</span>
-                        </label>
-                        <label class="flex items-center">
-                            <input type="radio" name="exportFormat" value="vtt" class="text-blue-600">
-                            <span class="ml-2">VTT (Web视频)</span>
-                        </label>
-                    </div>
+                    <h3 class="text-lg font-semibold text-gray-900">导出字幕</h3>
+                    <p class="text-sm text-gray-500">选择导出格式</p>
+                </div>
+            </div>
+            <div class="space-y-3">
+                <label class="block text-sm font-medium text-gray-700">导出格式</label>
+                <div class="space-y-2">
+                    <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                        <input type="radio" name="exportFormat" value="srt" checked class="text-blue-600">
+                        <div class="ml-3">
+                            <span class="text-sm font-medium text-gray-900">SRT 格式</span>
+                            <p class="text-xs text-gray-500">最通用，兼容性最好</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                        <input type="radio" name="exportFormat" value="ass" class="text-blue-600">
+                        <div class="ml-3">
+                            <span class="text-sm font-medium text-gray-900">ASS 格式</span>
+                            <p class="text-xs text-gray-500">支持样式和特效</p>
+                        </div>
+                    </label>
+                    <label class="flex items-center p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-gray-50 transition-colors">
+                        <input type="radio" name="exportFormat" value="vtt" class="text-blue-600">
+                        <div class="ml-3">
+                            <span class="text-sm font-medium text-gray-900">VTT 格式</span>
+                            <p class="text-xs text-gray-500">Web 视频专用</p>
+                        </div>
+                    </label>
                 </div>
             </div>
             <div class="flex justify-end space-x-3 mt-6">
-                <button id="cancelExport" class="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
+                <button id="cancelExport" class="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 font-medium">
                     取消
                 </button>
-                <button id="confirmExport" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                <button id="confirmExport" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium flex items-center">
+                    <i class="ri-download-line mr-1.5"></i>
                     下载
                 </button>
             </div>

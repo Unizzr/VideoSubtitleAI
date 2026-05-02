@@ -24,18 +24,12 @@ class SubtitleEditor {
     }
 
     initVideoPlayer() {
-        const previewContainer = document.getElementById('videoPreview');
-        if (!previewContainer) return;
-
-        const video = document.createElement('video');
-        video.id = 'videoPlayer';
-        video.className = 'w-full h-full object-contain';
-        video.controls = false;
+        const video = document.getElementById('videoPlayer');
+        const placeholder = document.getElementById('videoPlaceholder');
         
-        const placeholder = previewContainer.querySelector('.absolute.inset-0');
-        if (placeholder) {
-            placeholder.innerHTML = '';
-            placeholder.appendChild(video);
+        if (!video) {
+            console.error('[Editor] 未找到 video 元素');
+            return;
         }
         
         this.videoElement = video;
@@ -140,27 +134,140 @@ class SubtitleEditor {
                 el.addEventListener('change', () => this.updateStylePreview());
             }
         });
+        
+        this.updateStylePreview();
     }
 
     updateStylePreview() {
-        const fontSize = document.getElementById('editorFontSize')?.value || 48;
+        const fontSize = parseInt(document.getElementById('editorFontSize')?.value) || 48;
         const fontColor = document.getElementById('editorFontColor')?.value || '#FFFFFF';
         const outlineColor = document.getElementById('editorOutlineColor')?.value || '#000000';
-        const outlineWidth = document.getElementById('editorOutlineWidth')?.value || 2;
+        const outlineWidth = parseInt(document.getElementById('editorOutlineWidth')?.value) || 2;
+        const position = document.getElementById('editorPosition')?.value || 'bottom';
+        const marginV = parseInt(document.getElementById('editorMarginV')?.value) || 40;
+
+        const fontColorValueEl = document.getElementById('fontColorValue');
+        const outlineColorValueEl = document.getElementById('outlineColorValue');
+        
+        if (fontColorValueEl) {
+            fontColorValueEl.textContent = fontColor;
+        }
+        if (outlineColorValueEl) {
+            outlineColorValueEl.textContent = outlineColor;
+        }
 
         const previewText = document.getElementById('previewText');
         if (previewText) {
-            const previewSize = Math.round(parseInt(fontSize) / 2);
+            const previewSize = Math.min(Math.round(fontSize / 1.5), 36);
             previewText.style.fontSize = `${previewSize}px`;
             previewText.style.color = fontColor;
+            previewText.style.fontWeight = 'bold';
             
-            const shadowSize = Math.round(parseInt(outlineWidth) / 2);
+            const shadowSize = Math.max(1, Math.round(outlineWidth / 2));
             previewText.style.textShadow = `
                 ${shadowSize}px ${shadowSize}px 0 ${outlineColor},
                 -${shadowSize}px -${shadowSize}px 0 ${outlineColor},
                 ${shadowSize}px -${shadowSize}px 0 ${outlineColor},
                 -${shadowSize}px ${shadowSize}px 0 ${outlineColor}
             `;
+        }
+
+        this.updateSubtitleOverlayStyle();
+    }
+
+    updateSubtitleOverlayStyle() {
+        const fontSize = parseInt(document.getElementById('editorFontSize')?.value) || 48;
+        const fontColor = document.getElementById('editorFontColor')?.value || '#FFFFFF';
+        const outlineColor = document.getElementById('editorOutlineColor')?.value || '#000000';
+        const outlineWidth = parseInt(document.getElementById('editorOutlineWidth')?.value) || 2;
+        const position = document.getElementById('editorPosition')?.value || 'bottom';
+        const marginV = parseInt(document.getElementById('editorMarginV')?.value) || 40;
+
+        const subtitleOverlay = document.getElementById('subtitleOverlay');
+        const subtitleText = document.getElementById('currentSubtitleText');
+        
+        if (subtitleOverlay) {
+            subtitleOverlay.style.left = '0';
+            subtitleOverlay.style.right = '0';
+            subtitleOverlay.style.textAlign = 'center';
+            subtitleOverlay.style.paddingLeft = '32px';
+            subtitleOverlay.style.paddingRight = '32px';
+            subtitleOverlay.style.pointerEvents = 'none';
+            subtitleOverlay.style.position = 'absolute';
+            
+            if (position === 'top') {
+                subtitleOverlay.style.top = `${marginV + 10}px`;
+                subtitleOverlay.style.bottom = 'auto';
+            } else if (position === 'middle') {
+                subtitleOverlay.style.top = '50%';
+                subtitleOverlay.style.bottom = 'auto';
+                subtitleOverlay.style.transform = 'translateY(-50%)';
+            } else {
+                subtitleOverlay.style.bottom = `${marginV + 50}px`;
+                subtitleOverlay.style.top = 'auto';
+                subtitleOverlay.style.transform = 'none';
+            }
+        }
+        
+        if (subtitleText) {
+            const videoPreview = document.getElementById('videoPreview');
+            const previewHeight = videoPreview ? videoPreview.offsetHeight : 360;
+            const scaledFontSize = Math.min(fontSize, Math.round(previewHeight / 10));
+            
+            subtitleText.style.fontSize = `${scaledFontSize}px`;
+            subtitleText.style.color = fontColor;
+            subtitleText.style.fontWeight = 'bold';
+            subtitleText.style.display = 'none';
+            subtitleText.style.backgroundColor = 'transparent';
+            subtitleText.style.padding = '4px 8px';
+            subtitleText.style.borderRadius = '2px';
+            
+            const shadowSize = Math.max(1, Math.round(outlineWidth / 2));
+            subtitleText.style.textShadow = `
+                ${shadowSize}px ${shadowSize}px 0 ${outlineColor},
+                -${shadowSize}px -${shadowSize}px 0 ${outlineColor},
+                ${shadowSize}px -${shadowSize}px 0 ${outlineColor},
+                -${shadowSize}px ${shadowSize}px 0 ${outlineColor}
+            `;
+        }
+    }
+
+    updateCurrentSubtitle(index) {
+        const subtitleText = document.getElementById('currentSubtitleText');
+        if (!subtitleText) return;
+        
+        if (index >= 0 && index < this.subtitles.length) {
+            const sub = this.subtitles[index];
+            
+            let displayHtml = '';
+            
+            if (sub.is_bilingual) {
+                const text_zh = sub.text_zh || '';
+                const text_en = sub.text_en || '';
+                
+                const has_zh = text_zh.trim().length > 0;
+                const has_en = text_en.trim().length > 0;
+                
+                if (has_zh && has_en) {
+                    displayHtml = `<div style="margin-bottom: 4px;">${this.escapeHtml(text_zh)}</div><div style="opacity: 0.8; font-size: 0.75em;">${this.escapeHtml(text_en)}</div>`;
+                } else if (has_zh) {
+                    displayHtml = `<div>${this.escapeHtml(text_zh)}</div>`;
+                } else if (has_en) {
+                    displayHtml = `<div>${this.escapeHtml(text_en)}</div>`;
+                } else {
+                    displayHtml = `<div>${this.escapeHtml(sub.text)}</div>`;
+                }
+            } else {
+                displayHtml = `<div>${this.escapeHtml(sub.text)}</div>`;
+            }
+            
+            subtitleText.innerHTML = displayHtml;
+            subtitleText.style.display = 'inline-block';
+            
+            this.updateSubtitleOverlayStyle();
+        } else {
+            subtitleText.innerHTML = '';
+            subtitleText.style.display = 'none';
         }
     }
 
@@ -228,6 +335,7 @@ class SubtitleEditor {
 
     async loadVideoPreview(task) {
         if (!this.videoElement || !task.input_files || task.input_files.length === 0) {
+            console.log('[Editor] 没有视频文件可加载');
             return;
         }
         
@@ -243,6 +351,13 @@ class SubtitleEditor {
         
         this.videoElement.src = videoUrl;
         this.videoElement.load();
+        
+        this.videoElement.style.display = 'block';
+        
+        const placeholder = document.getElementById('videoPlaceholder');
+        if (placeholder) {
+            placeholder.style.display = 'none';
+        }
     }
 
     onTimeUpdate() {
