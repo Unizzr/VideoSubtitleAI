@@ -6,6 +6,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
 ![Whisper](https://img.shields.io/badge/Whisper-OpenAI-green.svg)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-Supported-orange.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 </div>
@@ -19,10 +20,17 @@
 - [安装指南](#安装指南)
 - [快速开始](#快速开始)
 - [使用说明](#使用说明)
+  - [基础功能](#基础功能)
+  - [双语字幕](#双语字幕)
+  - [多格式导出](#多格式导出)
+  - [字幕硬嵌入](#字幕硬嵌入)
+  - [字幕样式美化](#字幕样式美化)
+  - [字幕编辑功能](#字幕编辑功能)
+  - [语言检测优化](#语言检测优化)
 - [模型选择](#模型选择)
 - [项目结构](#项目结构)
-- [扩展开发](#扩展开发)
 - [常见问题](#常见问题)
+- [更新日志](#更新日志)
 
 ---
 
@@ -34,57 +42,78 @@
 |------|------|
 | **多格式支持** | 支持 MP4、MOV、AVI、MKV、FLV、WMV、WEBM 等视频格式，以及 MP3、WAV、M4A、FLAC 等音频格式 |
 | **高精度识别** | 基于 OpenAI Whisper 大模型，支持 99 种语言识别，时间轴精准对齐 |
-| **标准字幕输出** | 生成标准 SRT 格式字幕，支持所有主流播放器 |
+| **标准字幕输出** | 生成标准 SRT / ASS / VTT 格式字幕，支持所有主流播放器 |
 | **多语言支持** | 自动检测语言，支持中文、英文、日文、韩文等多国语言 |
 | **自动分句断句** | 智能断句、标点符号识别，时间轴自动优化 |
 | **批量处理** | 一键处理整个文件夹，支持递归扫描子目录 |
 | **模型选择** | 提供 tiny/base/small/medium/large 多种模型，平衡速度与准确率 |
 | **纯本地推理** | 完全离线运行，无网络请求，保护隐私安全 |
-| **进度与日志** | 实时进度显示、详细错误日志、批量处理报告 |
+
+### 🚀 增强功能 (v2.0+)
+
+| 功能 | 描述 |
+|------|------|
+| **双语字幕** | 支持自动生成中英双语字幕，可配置源语言、目标语言和显示顺序 |
+| **字幕编辑** | 提供字幕时间轴调整、文本修改、分句合并/拆分，支持撤销/重做 |
+| **多格式导出** | 支持 SRT、ASS、VTT 三种字幕格式导出 |
+| **字幕硬嵌入** | 支持将字幕直接烧录到视频文件中，便于分享和播放 |
+| **样式美化** | 支持自定义字幕字体、颜色、位置、描边样式，生成带样式的ASS字幕 |
+| **语言检测优化** | 优化多语言混合场景的识别效果，支持自动切换语言模型 |
 
 ### 🔧 技术亮点
 
-- **模块化设计**: 代码高度模块化，方便扩展双语字幕、字幕编辑、格式转换等功能
-- **GPU 加速: 自动检测并使用 CUDA 加速，处理速度提升 10-100 倍
-- **智能优化: 自动合并短片段、拆分超长片段，移除静音段落
-- **临时文件管理: 自动清理临时文件，节省磁盘空间
+- **模块化设计**: 代码高度模块化，方便扩展
+- **GPU 加速**: 自动检测并使用 CUDA 加速，处理速度提升 10-100 倍
+- **智能优化**: 自动合并短片段、拆分超长片段，移除静音段落
+- **临时文件管理**: 自动清理临时文件，节省磁盘空间
+- **详细错误日志**: 完善的错误诊断和故障排除建议
 
 ---
 
 ## 🏗️ 技术架构
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        VideoSubtitleAI                          │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐         │
-│  │ 命令行入口   │    │  API 接口   │    │ 批量处理器    │         │
-│  │  main.py   │    │ VideoSubtitleAI │    │ BatchProcessor │         │
-│  └──────┬───────┘    └──────┬───────┘    └──────┬───────┘         │
-│         │                 │                 │                      │
-│         └─────────────────┼─────────────────┼──────────────────────┘
-│                           │                                      │
-│                           ▼                                      ▼
-│  ┌─────────────────────────────────────────────────────────┐   │
-│  │                    核心处理流程                           │   │
-│  ├─────────────┬─────────────┬─────────────┬─────────────┤   │
-│  │ 音频处理  │ 语音识别   │ 字幕生成 │ 进度日志  │   │
-│  │AudioProcessor│SpeechRecognizer│SubtitleGen│ProgressLogger│   │
-│  └──────┬──────┴──────┬──────┴──────┬──────┴──────┘   │
-│         │             │             │                     │
-│         ▼             ▼             ▼                     │
-│  ┌───────────────────────────────────────────────────────┐       │
-│  │              OpenAI Whisper 模型               │       │
-│  │  tiny / base / small / medium / large / large-v3   │       │
-│  └───────────────────┬───────────────────────────┘       │
-│                      │                                     │
-│                      ▼                                     │
-│  ┌───────────────────────────────────────────────────────┐       │
-│  │              计算层 (PyTorch)                    │       │
-│  │         CPU / CUDA (NVIDIA GPU)                │       │
-│  └───────────────────────────────────────────────────────┘       │
-└──────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          VideoSubtitleAI  v2.0                                │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                               │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐                  │
+│  │  命令行入口   │    │  API 接口    │    │  批量处理器    │                  │
+│  │   main.py    │    │VideoSubtitleAI│    │ BatchProcessor │                  │
+│  └──────┬───────┘    └──────┬───────┘    └──────┬───────┘                  │
+│         │                    │                    │                            │
+│         └────────────────────┼────────────────────┼────────────────────────────┘
+│                              │                    │
+│                              ▼                    ▼
+│  ┌──────────────────────────────────────────────────────────────────────────┐
+│  │                        增强功能模块 (v2.0+)                               │
+│  ├──────────────┬──────────────┬──────────────┬──────────────┬─────────────┤
+│  │ 双语字幕翻译 │ 字幕编辑器  │ 多格式导出  │ 字幕硬嵌入  │ 语言检测优化│
+│  │Translator   │   Editor     │  Exporter   │  Embedder   │  Detector    │
+│  └──────┬──────┴──────┬───────┴──────┬───────┴──────┬───────┴──────┬─────┘
+│         │             │             │             │             │
+│         └─────────────┴─────────────┼─────────────┴─────────────┘
+│                                       │
+│                                       ▼
+│  ┌──────────────────────────────────────────────────────────────────────────┐
+│  │                           核心处理流程                                      │
+│  ├─────────────┬─────────────┬─────────────┬─────────────┬───────────────┤
+│  │  音频处理   │  语音识别   │  字幕生成   │  进度日志   │  依赖检查     │
+│  │AudioProcessor│SpeechRecognizer│SubtitleGen │ProgressLogger│DependencyChecker│
+│  └──────┬──────┴──────┬──────┴──────┬──────┴──────┴──────┬───────┘
+│         │             │             │                    │
+│         ▼             ▼             ▼                    ▼
+│  ┌──────────────────────────────────────────────────────────────────────────┐
+│  │                      OpenAI Whisper 模型 / FFmpeg                         │
+│  │         tiny / base / small / medium / large / large-v2 / large-v3       │
+│  └───────────────────────────┬──────────────────────────────────────────────┘
+│                              │
+│                              ▼
+│  ┌──────────────────────────────────────────────────────────────────────────┐
+│  │                       计算层 (PyTorch)                                     │
+│  │                   CPU / CUDA (NVIDIA GPU)                                 │
+│  └──────────────────────────────────────────────────────────────────────────┘
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -98,9 +127,9 @@
 - **内存**: 至少 8GB+ (推荐 16GB+)
 - **GPU** (可选): NVIDIA GPU (支持 CUDA 11.8+)
 
-### 步骤 1: 安装 FFmpeg
+### 步骤 1: 安装 FFmpeg (必需)
 
-FFmpeg 用于视频音频处理必须安装：
+FFmpeg 用于视频音频处理，必须安装：
 
 **Windows:**
 ```powershell
@@ -110,9 +139,13 @@ winget install ffmpeg
 # 或者使用 choco
 choco install ffmpeg
 
-# 或者手动下载: https://ffmpeg.org/download.html#build-windows
+# 或者手动下载: https://www.gyan.dev/ffmpeg/builds/
+# 下载 ffmpeg-release-full_build.7z
 # 解压后将 bin 目录添加到系统 PATH
 ```
+
+> **重要**: 硬嵌入字幕功能需要 **FFmpeg完整版本** (包含 subtitles/ass 滤镜)。
+> 建议从 https://www.gyan.dev/ffmpeg/builds/ 下载 `ffmpeg-release-full_build.7z`
 
 **macOS:**
 ```bash
@@ -120,7 +153,7 @@ choco install ffmpeg
 brew install ffmpeg
 ```
 
-**Linux (Ubuntu/Debian):
+**Linux (Ubuntu/Debian):**
 ```bash
 sudo apt update
 sudo apt install ffmpeg
@@ -183,14 +216,20 @@ pip install tqdm
 pip install numpy
 ```
 
+### 步骤 5: 检查依赖
+
+```bash
+python main.py --check-deps
+```
+
 ---
 
 ## 🎬 快速开始
 
-### 处理单个视频
+### 基础用法
 
 ```bash
-# 使用默认模型 (base) 处理视频
+# 使用默认模型 (base) 处理视频，生成 SRT 字幕
 python main.py -i video.mp4
 
 # 指定输出路径
@@ -203,6 +242,96 @@ python main.py -i video.mp4 -m small
 python main.py -i video.mp4 -l zh
 ```
 
+### 增强功能用法
+
+#### 1. 双语字幕
+
+```bash
+# 生成中英双语字幕 (中文在上，英文在下)
+python main.py -i video.mp4 --bilingual
+
+# 自定义双语参数
+python main.py -i video.mp4 --bilingual --source-language zh --target-language en --bilingual-order zh_en
+
+# 英文在上，中文在下
+python main.py -i video.mp4 --bilingual --bilingual-order en_zh
+```
+
+#### 2. 多格式导出
+
+```bash
+# 同时导出 SRT、ASS、VTT 三种格式
+python main.py -i video.mp4 --formats srt,ass,vtt
+
+# 仅导出 ASS 格式 (带样式)
+python main.py -i video.mp4 --formats ass
+
+# 查看支持的格式
+python main.py --list-formats
+```
+
+#### 3. 字幕硬嵌入
+
+```bash
+# 将字幕硬嵌入到视频中
+python main.py -i video.mp4 --embed-video
+
+# 使用高质量模式
+python main.py -i video.mp4 --embed-video --embed-quality high
+
+# 使用 GPU 加速 (需要 NVIDIA 显卡和支持 NVENC 的 FFmpeg)
+python main.py -i video.mp4 --embed-video --embed-gpu
+
+# 指定输出视频路径
+python main.py -i video.mp4 --embed-video --embed-output output_with_subs.mp4
+```
+
+#### 4. 字幕样式美化
+
+```bash
+# 使用预设样式
+python main.py -i video.mp4 --style yellow
+
+# 查看所有预设样式
+python main.py --list-styles
+
+# 自定义样式
+python main.py -i video.mp4 --font-name "Microsoft YaHei" --font-size 48 --font-color "#FFFF00"
+
+# 完整自定义样式示例
+python main.py -i video.mp4 \
+    --style chinese_large \
+    --font-name "Microsoft YaHei" \
+    --font-size 56 \
+    --font-color "#FFFFFF" \
+    --outline-color "#000000" \
+    --outline-width 3 \
+    --position bottom \
+    --margin-v 60
+```
+
+#### 5. 完整流程示例
+
+```bash
+# 完整流程：语音识别 + 双语字幕 + ASS样式 + 硬嵌入 + 多格式导出
+python main.py -i video.mp4 \
+    --bilingual \
+    --formats srt,ass \
+    --embed-video \
+    --style chinese_large \
+    --embed-quality high
+```
+
+#### 6. 仅导出模式
+
+```bash
+# 将已有的 SRT 字幕转换为 ASS 和 VTT 格式
+python main.py --export-only -s existing.srt --formats ass,vtt
+
+# 使用自定义样式转换
+python main.py --export-only -s existing.srt --formats ass --style yellow
+```
+
 ### 批量处理文件夹
 
 ```bash
@@ -212,8 +341,8 @@ python main.py -i ./videos -o ./subtitles
 # 递归处理子文件夹
 python main.py -i ./videos -o ./subtitles -r
 
-# 使用 large 模型获得最高准确率
-python main.py -i ./videos -m large
+# 批量生成双语字幕并导出多格式
+python main.py -i ./videos --bilingual --formats srt,ass -r
 ```
 
 ### 检测语言
@@ -226,7 +355,7 @@ python main.py -i video.mp4 --detect-language-only
 ### 查看系统信息
 
 ```bash
-python main.py -i dummy --info
+python main.py --check-deps --info
 ```
 
 ---
@@ -235,43 +364,79 @@ python main.py -i dummy --info
 
 ### 命令行参数详解
 
-```bash
-python main.py [参数]
-```
+#### 基础参数
 
-#### 输入输出参数
-| 参数 | 说明 |
-|------|------|
-| `-i, --input` | **必需** 输入文件或文件夹路径 |
-| `-o, --output` | 输出文件或文件夹路径（可选） |
-
-#### 模型参数
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
+| `-i, --input` | **必需** 输入文件或文件夹路径 | - |
+| `-o, --output` | 输出文件或文件夹路径（可选） | - |
 | `-m, --model` | Whisper 模型大小: tiny, base, small, medium, large, large-v2, large-v3 | base |
-| `--model-dir` | 模型存储目录（可选） | ~/.cache/whisper |
-| `--device` | 运行设备: cpu, cuda | 自动选择 |
-
-#### 语言参数
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `-l, --language` | 语言代码: auto (自动检测), zh (中文), en (英文), ja (日文), ko (韩文) 等 | auto |
+| `-l, --language` | 语言代码: auto (自动检测), zh, en, ja, ko 等 | auto |
 | `--translate` | 翻译为英文（默认是转录原语言） | False |
+| `-r, --recursive` | 递归处理子文件夹 | False |
+| `-v, --verbose` | 输出详细日志 | False |
+| `--check-deps` | 检查依赖并退出 | - |
+| `--info` | 显示系统信息 | - |
+| `--detect-language-only` | 仅检测语言，不生成字幕 | - |
 
-#### 批量处理参数
+#### 双语字幕参数 (`--bilingual`)
+
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
-| `-r, --recursive` | 递归处理子文件夹 | False |
-| `--skip-existing` | 跳过已存在字幕的文件 | True |
-| `--no-skip-existing` | 不跳过已存在字幕的文件 | - |
+| `--bilingual` | 启用双语字幕生成 | False |
+| `--source-language` | 源语言代码 | zh |
+| `--target-language` | 目标语言代码 | en |
+| `--bilingual-order` | 双语显示顺序: zh_en (中文在上), en_zh (英文在上) | zh_en |
 
-#### 其他参数
-| 参数 | 说明 |
-|------|------|
-| `--log-dir` | 日志目录（可选） |
-| `-v, --verbose` | 输出详细日志 |
-| `--detect-language-only` | 仅检测语言，不生成字幕 |
-| `--info` | 显示系统信息 |
+> **说明**: 双语字幕功能需要翻译后端才能实现完整翻译。如果没有配置翻译API，程序会：
+> - 中文字幕段：中文行显示原文，英文行留空
+> - 英文字幕段：英文行显示原文，中文行留空
+> 
+> 如需完整翻译功能，请配置在线翻译API（百度、有道、DeepL等）或安装本地翻译模型。
+
+#### 字幕导出参数
+
+| 参数 | 说明 | 默认值 |
+|------|------|--------|
+| `--formats` | 导出格式列表，逗号分隔: srt, ass, vtt | srt |
+| `--export-only` | 仅导出模式（不重新识别语音） | False |
+| `-s, --subtitle` | 已有字幕文件路径（用于 --export-only 模式） | - |
+| `--video-resolution` | 视频分辨率（用于 ASS 样式） | 1920x1080 |
+| `--list-formats` | 列出所有支持的导出格式 | - |
+
+#### 字幕硬嵌入参数 (`--embed-video`)
+
+| 参数 | 说明 | 默认值 |
+|------|------|--------|
+| `--embed-video` | 将字幕硬嵌入到视频中 | False |
+| `--embed-output` | 硬嵌入输出视频路径 | - |
+| `--embed-quality` | 硬嵌入视频质量: fast, normal, high, lossless | high |
+| `--embed-gpu` | 使用 GPU 加速硬嵌入 (NVENC) | False |
+
+#### 字幕样式参数
+
+| 参数 | 说明 | 默认值 |
+|------|------|--------|
+| `--style` | 预设样式名称: default, chinese_large, english, yellow, cyan, top | default |
+| `--font-name` | 字幕字体名称 | Microsoft YaHei |
+| `--font-size` | 字幕字体大小 | 48 |
+| `--font-color` | 字体颜色（十六进制，如: #FFFFFF） | - |
+| `--outline-color` | 描边颜色（十六进制） | - |
+| `--outline-width` | 描边宽度 | 2 |
+| `--position` | 字幕位置: top, middle, bottom | bottom |
+| `--margin-v` | 垂直边距（像素） | 40 |
+| `--list-styles` | 列出所有可用的预设样式 | - |
+
+### 预设样式说明
+
+| 样式名称 | 描述 | 适用场景 |
+|----------|------|----------|
+| `default` | 默认样式：微软雅黑，48号字，白色，底部 | 通用场景 |
+| `chinese_large` | 中文大字体：微软雅黑，48号字，大描边 | 中文视频 |
+| `english` | 英文字体：Arial，28号字 | 英文视频 |
+| `yellow` | 黄色字幕：微软雅黑，48号字，黄色 | 高对比度 |
+| `cyan` | 青色字幕：微软雅黑，48号字，青色 | 高对比度 |
+| `top` | 顶部显示：微软雅黑，40号字，顶部 | 顶部显示 |
 
 ### 模型选择指南
 
@@ -285,8 +450,8 @@ python main.py [参数]
 | `large-v2` | 1.5 GB | 1550M | 最慢 | 最高 | ~10 GB | 改进版 large |
 | `large-v3` | 1.5 GB | 1550M | 最慢 | 最高 | ~10 GB | 最新版本，推荐 |
 
-**建议:
-- **大多数场景推荐使用 `small` 或 `medium`
+**建议:**
+- **大多数场景推荐使用 `small` 或 `medium`**
 - **中文语音清晰视频** 建议 `small` 或 `medium`
 - **低配置电脑** 用 `base` 或 `tiny`
 - **高要求场景** 用 `large` 或 `large-v3`
@@ -301,7 +466,6 @@ python main.py [参数]
 | 德文 | de | 西班牙文 | es |
 | 俄文 | ru | 葡萄牙文 | pt |
 | 意大利文 | it | 荷兰文 | nl |
-| 阿拉伯文 | ar | 印地文 | hi |
 
 Whisper 支持 99 种语言，完整列表请参考 [Whisper 官方文档](https://github.com/openai/whisper)
 
@@ -311,168 +475,93 @@ Whisper 支持 99 种语言，完整列表请参考 [Whisper 官方文档](https
 
 ```
 VideoSubtitleAI/
-├── __init__.py              # 包初始化文件
-├── main.py                    # 主程序入口，命令行接口
-├── audio_processor.py        # 音频处理模块
-├── speech_recognizer.py      # 语音识别模块 (Whisper)
-├── subtitle_generator.py      # 字幕生成模块 (SRT)
-├── batch_processor.py        # 批量处理模块
-├── progress_logger.py         # 进度显示和日志模块
-├── requirements.txt           # Python 依赖包
-└── README.md                  # 项目说明文档
+├── __init__.py                  # 包初始化文件
+├── main.py                      # 主程序入口，命令行接口
+├── audio_processor.py          # 音频处理模块
+├── speech_recognizer.py        # 语音识别模块 (Whisper)
+├── subtitle_generator.py        # 基础字幕生成模块 (SRT)
+├── batch_processor.py          # 批量处理模块
+├── progress_logger.py           # 进度显示和日志模块
+├── dependency_checker.py        # 依赖检查模块
+│
+├── subtitle_models.py           # ✨ 统一数据模型 (v2.0+)
+├── subtitle_translator.py       # ✨ 双语字幕翻译模块 (v2.0+)
+├── subtitle_editor.py           # ✨ 字幕编辑模块 (v2.0+)
+├── subtitle_exporter.py         # ✨ 多格式导出模块 (v2.0+)
+├── subtitle_embedder.py         # ✨ 字幕硬嵌入模块 (v2.0+)
+├── language_detector.py         # ✨ 语言检测优化模块 (v2.0+)
+├── video_subtitle_enhanced.py   # ✨ 增强版主模块 (v2.0+)
+│
+├── test_fixes.py                # 修复验证测试脚本
+├── test_modules.py              # 模块测试脚本
+├── requirements.txt             # Python 依赖包
+└── README.md                    # 项目说明文档
 ```
 
-### 模块说明
+### 核心模块说明 (v2.0+)
 
-#### 1. audio_processor.py - 音频处理模块
+#### 1. subtitle_models.py - 统一数据模型
 
-**功能**: 从视频提取音频，转换音频格式
+定义了所有字幕相关的数据结构：
 
-**主要类**: `AudioProcessor`
+- **SubtitleSegment**: 字幕段数据类
+  - `id`: 段落ID
+  - `start/end`: 开始/结束时间
+  - `text`: 原始文本
+  - `text_zh/text_en`: 中/英文字幕文本
+  - `is_bilingual`: 是否为双语字幕
+  - `style_name`: 样式名称
 
-**主要方法**:
-- `extract_audio_from_video()` - 从视频提取音频
-- `convert_audio_format()` - 转换音频格式
-- `process_media_file()` - 统一处理音视频处理接口
-- `get_audio_duration()` - 获取音频时长
+- **SubtitleStyle**: 字幕样式数据类
+  - 支持 ASS 格式的完整样式定义
+  - 字体、颜色、描边、位置等
 
-#### 2. speech_recognizer.py - 语音识别模块
+- **SubtitleDocument**: 字幕文档
+  - 统一管理多个字幕段
+  - 样式集合
 
-**功能**: 基于 Whisper 模型进行语音识别
+#### 2. subtitle_translator.py - 双语字幕翻译
 
-**主要类**: `SpeechRecognizer`
+支持多种翻译后端：
 
-**主要方法**:
-- `recognize()` - 执行语音识别
-- `detect_language()` - 仅检测语言
-- `load_model()` - 加载模型
-- `unload_model()` - 卸载模型释放显存
+- **WhisperTranslator**: 使用 Whisper 内置翻译功能
+- **OnlineAPITranslator**: 在线翻译 API（百度、谷歌、DeepL、有道）
+- **LocalModelTranslator**: 本地翻译模型（Helsinki-NLP OPUS-MT）
+- **DummyTranslator**: 模拟翻译器（用于测试和无翻译后端场景）
 
-#### 3. subtitle_generator.py - 字幕生成模块
+#### 3. subtitle_editor.py - 字幕编辑功能
 
-**功能**: 生成 SRT 格式字幕，优化时间轴
+提供完整的字幕编辑能力：
 
-**主要类**: `SubtitleGenerator`
+- **文本编辑**: 修改字幕文本
+- **时间轴调整**: 调整开始/结束时间
+- **分段操作**: 合并/拆分字幕段
+- **查找替换**: 批量替换文本
+- **撤销/重做**: 完整的历史记录栈
 
-**主要方法**:
-- `generate_srt_file()` - 生成 SRT 字幕文件
-- `generate_srt_content()` - 生成 SRT 内容字符串
-- `parse_srt_file()` - 解析 SRT 文件
-- `merge_srt_files()` - 合并多个 SRT 文件
-- `shift_subtitle_timing()` - 调整字幕时间轴
+#### 4. subtitle_exporter.py - 多格式导出
 
-#### 4. batch_processor.py - 批量处理模块
+支持三种字幕格式：
 
-**功能**: 批量处理文件夹中的音视频文件
+- **SRT**: SubRip 格式 - 最通用，纯文本无样式
+- **ASS**: Advanced SubStation Alpha - 支持丰富的样式定义
+- **VTT**: WebVTT - Web 视频文本轨道，HTML5 原生支持
 
-**主要类**: `BatchProcessor`, `BatchProgress`
+#### 5. subtitle_embedder.py - 字幕硬嵌入
 
-**主要方法**:
-- `scan_files()` - 扫描文件夹中的音视频文件
-- `process_files()` - 批量处理文件
-- `process_folder()` - 处理整个文件夹
-- `generate_report()` - 生成处理报告
+使用 FFmpeg 将字幕烧录到视频：
 
-#### 5. progress_logger.py - 进度和日志模块
+- 支持 SRT 和 ASS 字幕
+- 支持 GPU 加速 (NVENC)
+- 多种质量预设
+- 详细的错误诊断和故障排除建议
 
-**功能**: 进度条显示、日志记录
+#### 6. language_detector.py - 语言检测优化
 
-**主要类**: `ProgressBar`, `ConsoleLogger`, `ProgressLogger`
-
-**主要方法**:
-- `create_progress_bar()` - 创建进度条
-- `log()` - 记录日志
-- `success()` / `fail()` - 记录成功/失败
-- `print_summary()` - 打印处理摘要
-
-#### 6. main.py - 主程序入口
-
-**功能**: 命令行接口，整合所有模块
-
-**主要类**: `VideoSubtitleAI`
-
-**主要方法**:
-- `initialize()` - 初始化所有组件
-- `process_single_file()` - 处理单个文件
-- `process_folder()` - 处理文件夹
-- `detect_language()` - 检测语言
-
----
-
-## 🔧 扩展开发
-
-### 架构设计
-
-项目采用模块化设计，各模块职责单一，便于扩展：
-
-```
-VideoSubtitleAI (主类)
-    │
-    ├── AudioProcessor (音频处理)
-    ├── SpeechRecognizer (语音识别)
-    ├── SubtitleGenerator (字幕生成)
-    ├── BatchProcessor (批量处理)
-    └── ProgressLogger (进度日志)
-```
-
-### 扩展示例: 双语字幕
-
-```python
-# 在 subtitle_generator.py 中添加
-
-def generate_bilingual_srt(
-    self,
-    segments_cn: List[Dict],
-    segments_en: List[Dict],
-    output_path: str,
-):
-    """
-    生成双语字幕
-    第一行: 中文
-    第二行: 英文
-    """
-    # 实现逻辑...
-    pass
-```
-
-### 扩展示例: 字幕编辑
-
-```python
-# 创建新模块 subtitle_editor.py
-
-class SubtitleEditor:
-    """字幕编辑器"""
-    
-    def merge_subtitles(self, srt_files: List[str]):
-        """合并字幕"""
-        pass
-    
-    def split_subtitle(self, srt_path: str, split_time: float):
-        """分割字幕"""
-        pass
-    
-    def adjust_timing(self, segments: List, offset: float):
-        """调整时间轴"""
-        pass
-```
-
-### 扩展示例: 更多格式支持
-
-```python
-# 在 subtitle_generator.py 中添加
-
-def convert_to_vtt(self, segments: List[Dict]) -> str:
-    """转换为 WebVTT 格式"""
-    pass
-
-def convert_to_ass(self, segments: List[Dict]) -> str:
-    """转换为 ASS/SSA 格式"""
-    pass
-
-def convert_to_smi(self, segments: List[Dict]) -> str:
-    """转换为 SMI 格式"""
-    pass
-```
+- 基于字符特征的快速语言检测
+- 支持中/英/日/韩/俄/法/德/西/葡/意等语言
+- 多语言混合场景分析
+- 置信度评估
 
 ---
 
@@ -515,27 +604,104 @@ print(torch.cuda.get_device_name(0))  # 显示 GPU 名称
 3. 尝试指定语言而不是自动检测
 4. 检查视频中是否有清晰的语音
 
-### Q5: 支持哪些视频格式？
+### Q5: 字幕硬嵌入失败？
 
-**A**: 只要 FFmpeg 支持的格式都可以：
-- 视频: MP4, MOV, AVI, MKV, FLV, WMV, WebM, MPEG, 3GP 等
-- 音频: MP3, WAV, M4A, FLAC, AAC, OGG, WMA 等
+**A**: 常见原因和解决方案：
 
-### Q6: 如何批量处理大量文件？
+1. **FFmpeg 版本问题**
+   - 确保安装了 **完整版本** 的 FFmpeg
+   - Windows 用户请从 https://www.gyan.dev/ffmpeg/builds/ 下载 `ffmpeg-release-full_build.7z`
 
-**A**: 只需指定文件夹路径即可：
-```bash
-python main.py -i /path/to/videos -o /path/to/subtitles -r
+2. **路径包含特殊字符**
+   - 尝试将视频和字幕文件移动到简单路径（如 `C:\Videos\`）
+   - 避免路径中包含空格、中文或特殊字符
+
+3. **字幕格式问题**
+   - 建议使用 ASS 格式字幕，样式支持更完整
+   - 检查字幕文件编码是否为 UTF-8
+
+### Q6: 双语字幕只有一种语言？
+
+**A**: 这是正常行为，说明没有配置翻译后端。
+
+**当前行为**：
+- 中文字幕段：中文行显示原文，英文行留空
+- 英文字幕段：英文行显示原文，中文行留空
+
+**如需完整翻译功能**：
+
+方式一：配置在线翻译 API
+```python
+# 在代码中配置（未来版本将支持配置文件）
+from subtitle_translator import OnlineAPITranslator
+
+translator = OnlineAPITranslator(
+    api_type="baidu",
+    app_id="your_app_id",
+    api_key="your_api_key"
+)
 ```
 
-`-r` 参数会递归处理所有子文件夹。
+方式二：安装本地翻译模型
+```bash
+pip install transformers torch sentencepiece
+# 程序会自动尝试加载本地模型
+```
 
-### Q7: 生成的字幕在播放器无法播放？
+### Q7: ASS 样式不生效？
+
+**A**: 请检查：
+
+1. **播放器是否支持 ASS 样式**
+   - 推荐使用 **MPC-HC**、**PotPlayer**、**VLC** 等支持完整 ASS 样式的播放器
+   - 某些内置播放器（如浏览器、部分手机播放器）可能不支持样式
+
+2. **确认导出格式为 ASS**
+   ```bash
+   python main.py -i video.mp4 --formats ass
+   ```
+
+3. **使用预设样式**
+   ```bash
+   python main.py -i video.mp4 --formats ass --style yellow
+   ```
+
+### Q8: 生成的字幕在播放器无法播放？
 
 **A**: 检查：
 1. 字幕文件名与视频文件名相同（除扩展名不同）
 2. 字幕文件编码是 UTF-8
-3. 播放器支持 SRT 格式
+3. 播放器支持对应格式（SRT/ASS/VTT）
+
+---
+
+## 📝 更新日志
+
+### v2.0.0 (2024-xx-xx)
+
+**✨ 新增功能**
+- **双语字幕生成**: 支持自动生成中英双语字幕
+- **字幕编辑功能**: 提供字幕时间轴调整、文本修改、分句合并/拆分
+- **多格式导出**: 支持 SRT、ASS、VTT 三种字幕格式导出
+- **字幕硬嵌入**: 支持将字幕直接烧录到视频文件中
+- **样式美化**: 支持自定义字幕字体、颜色、位置、描边样式
+- **语言检测优化**: 优化多语言混合场景的识别效果
+
+**🔧 改进**
+- 完善的错误诊断和故障排除建议
+- 更详细的日志输出
+- 更好的 Windows 路径处理
+- FFmpeg 版本检查和验证
+
+### v1.0.0 (2024-xx-xx)
+
+- 初始版本发布
+- 支持多种音视频格式
+- 基于 Whisper 模型的语音识别
+- 生成标准 SRT 字幕
+- 支持批量处理
+- 支持多种模型大小选择
+- 实时进度显示和日志记录
 
 ---
 
@@ -561,19 +727,7 @@ MIT License
 - [OpenAI Whisper](https://github.com/openai/whisper) - 强大的语音识别模型
 - [FFmpeg](https://ffmpeg.org/) - 音视频处理工具
 - [PyTorch](https://pytorch.org/) - 深度学习框架
-
----
-
-**更新日志**
-
-### v1.0.0 (2024-xx-xx)
-- 初始版本发布
-- 支持多种音视频格式
-- 基于 Whisper 模型的语音识别
-- 生成标准 SRT 字幕
-- 支持批量处理
-- 支持多种模型大小选择
-- 实时进度显示和日志记录
+- [Helsinki-NLP](https://github.com/Helsinki-NLP) - 开源翻译模型
 
 ---
 
