@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VideoSubtitleAI - 音视频转字幕工具</title>
+    <link rel="stylesheet" href="/static/css/tailwind-local.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <nav>
+        <div class="nav-container">
+            <div class="nav-content">
+                <div class="logo">
+                    <i class="ri-subtitle-line"></i>
+                    <span class="title">VideoSubtitleAI</span>
+                    <span class="subtitle">Web版</span>
+                </div>
+                <div class="nav-links">
+                    <a href="/" class="active">首页</a>
+                    <a href="/batch">批量处理</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="main-container">
+        <div class="header-section">
+            <h1>
+                <i class="ri-mic-2-line"></i>
+                音视频转字幕工具
+            </h1>
+            <p>
+                基于 OpenAI Whisper 的本地离线音视频转字幕工具，支持 99 种语言，
+                一键生成 SRT/ASS/VTT 字幕，支持在线编辑和样式自定义。
+            </p>
+        </div>
+
+        <div class="two-columns">
+            <div class="card">
+                <h2>
+                    <i class="ri-upload-cloud-2-line"></i>
+                    上传文件
+                </h2>
+                
+                <div id="uploadArea" class="upload-area">
+                    <input type="file" id="fileInput" class="hidden" accept=".mp4,.mov,.avi,.mkv,.flv,.wmv,.webm,.mp3,.wav,.m4a,.flac,.aac,.ogg">
+                    <i class="ri-video-upload-line"></i>
+                    <p>点击或拖拽文件到此处</p>
+                    <p class="hint">支持 MP4, MOV, AVI, MKV, MP3, WAV, M4A 等格式</p>
+                </div>
+
+                <div id="fileInfo" class="file-info">
+                    <div class="file-info-content">
+                        <div class="file-info-left">
+                            <i class="ri-video-line"></i>
+                            <div class="file-info-details">
+                                <p class="filename" id="fileName"></p>
+                                <p class="filesize" id="fileSize"></p>
+                            </div>
+                        </div>
+                        <button id="removeFile" class="remove-file-btn">
+                            <i class="ri-close-circle-line"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>处理选项</h3>
+                    
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label>模型选择</label>
+                            <select id="modelSelect">
+                                <option value="tiny">Tiny (最快)</option>
+                                <option value="base" selected>Base (快速)</option>
+                                <option value="small">Small (推荐)</option>
+                                <option value="medium">Medium (准确)</option>
+                                <option value="large">Large (最准确)</option>
+                                <option value="large-v3">Large v3 (最新)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>语言</label>
+                            <select id="languageSelect">
+                                <option value="auto">自动检测</option>
+                                <option value="zh">中文</option>
+                                <option value="en">英文</option>
+                                <option value="ja">日文</option>
+                                <option value="ko">韩文</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label>导出格式</label>
+                            <div class="checkbox-group">
+                                <label class="checkbox-item">
+                                    <input type="checkbox" name="format" value="srt" checked>
+                                    <span>SRT</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" name="format" value="ass">
+                                    <span>ASS</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" name="format" value="vtt">
+                                    <span>VTT</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>高级选项</label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="bilingualCheckbox">
+                                <span>双语字幕</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="advanced-options">
+                        <details>
+                            <summary>
+                                <i class="ri-settings-3-line"></i>
+                                样式设置
+                                <i class="ri-arrow-down-s-line arrow"></i>
+                            </summary>
+                            <div class="advanced-options-content">
+                                <div class="form-group">
+                                    <label>预设样式</label>
+                                    <select id="styleSelect">
+                                        <option value="default">默认</option>
+                                        <option value="chinese_large">中文大字体</option>
+                                        <option value="english">英文字体</option>
+                                        <option value="yellow">黄色字幕</option>
+                                        <option value="cyan">青色字幕</option>
+                                        <option value="top">顶部显示</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>字体大小</label>
+                                    <input type="number" id="fontSize" value="48" min="12" max="120">
+                                </div>
+                                <div class="form-group">
+                                    <label>字体颜色</label>
+                                    <input type="color" id="fontColor" value="#FFFFFF">
+                                </div>
+                                <div class="form-group">
+                                    <label>描边颜色</label>
+                                    <input type="color" id="outlineColor" value="#000000">
+                                </div>
+                                <div class="form-group">
+                                    <label>位置</label>
+                                    <select id="positionSelect">
+                                        <option value="bottom">底部</option>
+                                        <option value="middle">中间</option>
+                                        <option value="top">顶部</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>描边宽度</label>
+                                    <input type="number" id="outlineWidth" value="2" min="0" max="10">
+                                </div>
+                                <div class="form-group">
+                                    <label class="checkbox-item">
+                                        <input type="checkbox" id="embedCheckbox">
+                                        <span>嵌入字幕到视频 (仅视频文件)</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+
+                <button id="startButton" class="btn btn-primary btn-full" disabled>
+                    <i class="ri-play-circle-line"></i>
+                    开始处理
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div id="progressSection" class="card progress-section">
+                    <h2>
+                        <i class="ri-loader-4-line"></i>
+                        处理进度
+                    </h2>
+                    
+                    <div class="progress-header">
+                        <div class="stage-info">
+                            <span id="currentStage">准备中...</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div id="progressBar" class="progress-bar" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="stats-panel">
+                        <div class="stats-grid">
+                            <div class="stats-item">
+                                <p class="label">阶段</p>
+                                <p class="value blue" id="stageName">-</p>
+                            </div>
+                            <div class="stats-item">
+                                <p class="label">已耗时</p>
+                                <p class="value" id="elapsedTime">0s</p>
+                            </div>
+                            <div class="stats-item">
+                                <p class="label">状态</p>
+                                <p class="value blue" id="taskStatus">处理中</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="log-panel">
+                        <h3>处理日志</h3>
+                        <div id="logContainer" class="log-container">
+                            <p>等待任务开始...</p>
+                        </div>
+                    </div>
+
+                    <button id="cancelButton" class="btn btn-danger-outline btn-full">
+                        <i class="ri-stop-circle-line"></i>
+                        取消任务
+                    </button>
+                </div>
+
+                <div id="resultSection" class="card result-section">
+                    <h2>
+                        <i class="ri-checkbox-circle-line"></i>
+                        处理结果
+                    </h2>
+                    
+                    <div class="result-stats">
+                        <div class="result-stat-item blue">
+                            <p class="label">检测语言</p>
+                            <p class="value" id="resultLanguage">-</p>
+                        </div>
+                        <div class="result-stat-item green">
+                            <p class="label">字幕段数</p>
+                            <p class="value" id="resultSegments">-</p>
+                        </div>
+                    </div>
+
+                    <div class="download-section">
+                        <h3>下载文件</h3>
+                        <div id="downloadList" class="download-list">
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <a id="editButton" href="#" class="btn btn-purple">
+                            <i class="ri-edit-line"></i>
+                            编辑字幕
+                        </a>
+                        <button id="newTaskButton" class="btn btn-secondary">
+                            <i class="ri-refresh-line"></i>
+                            新建任务
+                        </button>
+                    </div>
+                </div>
+
+                <div class="task-list-section">
+                    <h2>
+                        <i class="ri-file-list-3-line"></i>
+                        最近任务
+                    </h2>
+                    
+                    <div id="taskList" class="task-list">
+                        <p class="empty">暂无任务记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="features-section">
+            <h2>功能特性</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon blue">
+                        <i class="ri-mic-2-line"></i>
+                    </div>
+                    <h3>高精度识别</h3>
+                    <p>基于 OpenAI Whisper 大模型，支持 99 种语言识别，时间轴精准对齐。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon green">
+                        <i class="ri-translate-2"></i>
+                    </div>
+                    <h3>双语字幕</h3>
+                    <p>支持自动生成中英双语字幕，可配置源语言、目标语言和显示顺序。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon purple">
+                        <i class="ri-edit-2-line"></i>
+                    </div>
+                    <h3>在线编辑</h3>
+                    <p>提供字幕时间轴调整、文本修改、分句合并/拆分，支持撤销/重做。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon orange">
+                        <i class="ri-file-list-line"></i>
+                    </div>
+                    <h3>多格式导出</h3>
+                    <p>支持 SRT、ASS、VTT 三种字幕格式导出，满足不同播放器需求。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon red">
+                        <i class="ri-video-download-line"></i>
+                    </div>
+                    <h3>字幕嵌入</h3>
+                    <p>支持将字幕直接烧录到视频文件中，便于分享和播放。</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon cyan">
+                        <i class="ri-palette-line"></i>
+                    </div>
+                    <h3>样式美化</h3>
+                    <p>支持自定义字幕字体、颜色、位置、描边样式，生成带样式的ASS字幕。</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <p>VideoSubtitleAI Web版 | 基于 OpenAI Whisper 的本地离线音视频转字幕工具</p>
+            <p>支持 GPU 加速 · 完全离线运行 · 保护隐私安全</p>
+        </div>
+    </footer>
+
+    <div id="notification" class="notification">
+        <div class="notification-content info">
+            <i id="notificationIcon" class="ri-information-line"></i>
+            <span id="notificationText"></span>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

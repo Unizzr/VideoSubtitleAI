@@ -1,0 +1,147 @@
+{
+  "summary": {
+    "total": 17,
+    "passed": 15,
+    "failed": 0,
+    "warnings": 2,
+    "timestamp": "2026-05-02T21:43:43.655242"
+  },
+  "results": [
+    {
+      "category": "API接口",
+      "test_name": "配置接口 GET /api/config",
+      "status": "PASS",
+      "details": "返回模型: ['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3'], 最大文件: 524288000 bytes",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.179270"
+    },
+    {
+      "category": "API接口",
+      "test_name": "任务列表接口 GET /api/tasks",
+      "status": "PASS",
+      "details": "当前任务数: 0",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.201936"
+    },
+    {
+      "category": "API接口",
+      "test_name": "不存在任务查询 GET /api/tasks/{invalid}",
+      "status": "PASS",
+      "details": "正确返回 404",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.209527"
+    },
+    {
+      "category": "页面加载",
+      "test_name": "主页 GET /",
+      "status": "PASS",
+      "details": "页面大小: 15049 字符",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.242741"
+    },
+    {
+      "category": "页面加载",
+      "test_name": "批量处理页面 GET /batch",
+      "status": "PASS",
+      "details": "页面大小: 16480 字符",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.254621"
+    },
+    {
+      "category": "页面加载",
+      "test_name": "API文档页面 GET /docs",
+      "status": "PASS",
+      "details": "页面大小: 962 字符",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.260519"
+    },
+    {
+      "category": "页面加载",
+      "test_name": "ReDoc文档页面 GET /redoc",
+      "status": "PASS",
+      "details": "页面大小: 914 字符",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:41.266019"
+    },
+    {
+      "category": "文件上传",
+      "test_name": "正常视频文件上传 MP4",
+      "status": "PASS",
+      "details": "任务ID: 22fcce93-36b2-4ddf-8b0e-790c4be99bb3, 文件大小: 45963560 bytes",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.585017"
+    },
+    {
+      "category": "文件上传",
+      "test_name": "空文件上传 (0字节)",
+      "status": "WARN",
+      "details": "空文件被接受，任务ID: d301e221-86a6-478f-b642-e1d5feece35e",
+      "recommendation": "建议在上传时添加空文件校验，或在处理阶段给出明确错误提示",
+      "timestamp": "2026-05-02T21:43:43.602199"
+    },
+    {
+      "category": "文件上传",
+      "test_name": "不支持格式上传 (.txt)",
+      "status": "PASS",
+      "details": "正确拒绝不支持的格式: {\"detail\":\"不支持的文件格式: .txt。支持的格式: .mp3, .wav, .m4a, .flac, .aac, .ogg, .wma, .mp4, .mov, .avi, .mkv, .flv, .wmv, .webm, .m4v\"}",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.610429"
+    },
+    {
+      "category": "文件上传",
+      "test_name": "伪造格式上传 (文本伪装MP4)",
+      "status": "WARN",
+      "details": "仅验证扩展名，未验证文件内容真实性，任务ID: 23ebb64e-301e-4ab1-bc1d-b4612e587bb2",
+      "recommendation": "当前设计合理 - 内容验证应在处理阶段进行。上传时只验证扩展名是行业标准做法。",
+      "timestamp": "2026-05-02T21:43:43.618855"
+    },
+    {
+      "category": "任务管理",
+      "test_name": "任务查询 GET /api/tasks/22fcce93...",
+      "status": "PASS",
+      "details": "状态: pending, 输入文件数: 1",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.625836"
+    },
+    {
+      "category": "任务管理",
+      "test_name": "任务查询 GET /api/tasks/d301e221...",
+      "status": "PASS",
+      "details": "状态: pending, 输入文件数: 1",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.632595"
+    },
+    {
+      "category": "任务管理",
+      "test_name": "取消不存在的任务",
+      "status": "PASS",
+      "details": "正确返回 404",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.637734"
+    },
+    {
+      "category": "错误处理",
+      "test_name": "不存在路由 404",
+      "status": "PASS",
+      "details": "正确返回 404 状态码",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.644688"
+    },
+    {
+      "category": "错误处理",
+      "test_name": "无效HTTP方法 405",
+      "status": "PASS",
+      "details": "正确返回 405 Method Not Allowed",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.649726"
+    },
+    {
+      "category": "错误处理",
+      "test_name": "下载不存在任务 404",
+      "status": "PASS",
+      "details": "正确返回 404",
+      "recommendation": "",
+      "timestamp": "2026-05-02T21:43:43.654240"
+    }
+  ]
+}
