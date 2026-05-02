@@ -293,6 +293,71 @@ class SubtitleExporter:
             logger.exception(f"写入字幕文件失败: {e}")
             raise
     
+    def export_to_srt(
+        self,
+        document: Optional[SubtitleDocument] = None,
+        output_path: str = "",
+        encoding: str = 'utf-8',
+        **kwargs,
+    ) -> str:
+        if document:
+            self.load_document(document)
+        
+        if not output_path:
+            raise ValueError("需要指定输出路径")
+        
+        return self.export_to_file(
+            output_path=output_path,
+            format_type='srt',
+            encoding=encoding,
+            **kwargs,
+        )
+    
+    def export_to_vtt(
+        self,
+        document: Optional[SubtitleDocument] = None,
+        output_path: str = "",
+        encoding: str = 'utf-8',
+        **kwargs,
+    ) -> str:
+        if document:
+            self.load_document(document)
+        
+        if not output_path:
+            raise ValueError("需要指定输出路径")
+        
+        return self.export_to_file(
+            output_path=output_path,
+            format_type='vtt',
+            encoding=encoding,
+            **kwargs,
+        )
+    
+    def export_to_ass(
+        self,
+        document: Optional[SubtitleDocument] = None,
+        output_path: str = "",
+        default_style: Optional[SubtitleStyle] = None,
+        encoding: str = 'utf-8',
+        **kwargs,
+    ) -> str:
+        if document:
+            self.load_document(document)
+        
+        if default_style and 'Default' not in self.document.styles:
+            self.document.styles['Default'] = default_style
+        
+        if not output_path:
+            raise ValueError("需要指定输出路径")
+        
+        return self.export_to_file(
+            output_path=output_path,
+            format_type='ass',
+            encoding=encoding,
+            default_style=default_style,
+            **kwargs,
+        )
+    
     def export_multiple_formats(
         self,
         base_path: str,
@@ -678,7 +743,7 @@ def create_styled_ass_style(
     bold: bool = False,
 ) -> SubtitleStyle:
     style = SubtitleStyle(
-        name="Custom",
+        name="Default",
         font_name=font_name,
         font_size=font_size,
         border_style=1,

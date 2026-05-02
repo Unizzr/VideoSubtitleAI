@@ -241,6 +241,21 @@ class LocalModelTranslator(BaseTranslator):
     使用Helsinki-NLP的OPUS-MT模型或其他本地翻译模型
     """
     
+    MODEL_MAPPING = {
+        ('zh', 'en'): 'Helsinki-NLP/opus-mt-zh-en',
+        ('en', 'zh'): 'Helsinki-NLP/opus-mt-en-zh',
+        ('ja', 'en'): 'Helsinki-NLP/opus-mt-ja-en',
+        ('en', 'ja'): 'Helsinki-NLP/opus-mt-en-ja',
+        ('ko', 'en'): 'Helsinki-NLP/opus-mt-ko-en',
+        ('en', 'ko'): 'Helsinki-NLP/opus-mt-en-ko',
+        ('fr', 'en'): 'Helsinki-NLP/opus-mt-fr-en',
+        ('en', 'fr'): 'Helsinki-NLP/opus-mt-en-fr',
+        ('de', 'en'): 'Helsinki-NLP/opus-mt-de-en',
+        ('en', 'de'): 'Helsinki-NLP/opus-mt-en-de',
+    }
+    
+    _loaded_models: Dict[str, Any] = {}
+    
     def __init__(
         self,
         source_language: str = "zh",
@@ -254,6 +269,7 @@ class LocalModelTranslator(BaseTranslator):
         self._model = None
         self._tokenizer = None
         self._initialized = False
+        self._real_model = False
         
         self._try_initialize()
     
@@ -267,52 +283,183 @@ class LocalModelTranslator(BaseTranslator):
             transformers_available = importlib.util.find_spec("transformers") is not None
             torch_available = importlib.util.find_spec("torch") is not None
             
-            if transformers_available and torch_available:
-                logger.info("本地翻译模型框架可用")
-                self._initialized = True
-            else:
+            if not transformers_available or not torch_available:
                 logger.warning("未安装 transformers 或 torch，无法使用本地翻译模型")
+                logger.warning("如需本地翻译模型，请运行: pip install transformers torch sentencepiece sacremoses")
                 self._initialized = False
+                self._real_model = False
+                return
+            
+            if self.model_name:
+                model_key = self.model_name
+            else:
+                lang_pair = (self.source_language, self.target_language)
+                if lang_pair in self.MODEL_MAPPING:
+                    model_key = self.MODEL_MAPPING[lang_pair]
+                elif self.source_language == 'auto':
+                    model_key = self.MODEL_MAPPING.get(('zh', 'en'), 'Helsinki-NLP/opus-mt-zh-en')
+                else:
+                    logger.warning(f"不支持的语言对: {self.source_language} -> {self.target_language}")
+                    self._initialized = False
+                    self._real_model = False
+                    return
+            
+            if model_key in self._loaded_models:
+                logger.info(f"使用已缓存的模型: {model_key}")
+                self._tokenizer, self._model = self._loaded_models[model_key]
+                self._initialized = True
+                self._real_model = True
+                self.model_name = model_key
+                logger.info(f"本地翻译模型已加载: {model_key}")
+                return
+            
+            logger.info(f"首次加载模型: {model_key} (这可能需要几分钟下载)")
+            
+            from transformers import MarianMTModel, MarianTokenizer
+            
+            self._tokenizer = MarianTokenizer.from_pretrained(model_key)
+            self._model = MarianMTModel.from_pretrained(model_key)
+            
+            import torch
+            if self.device == 'cuda' and torch.cuda.is_available():
+                self._model = self._model.to('cuda')
+                logger.info(f"模型已移至 GPU")
+            else:
+                logger.info(f"模型运行在 CPU 上")
+            
+            self._loaded_models[model_key] = (self._tokenizer, self._model)
+            self._initialized = True
+            self._real_model = True
+            self.model_name = model_key
+            
+            logger.info(f"本地翻译模型加载完成: {model_key}")
                 
         except Exception as e:
             logger.warning(f"本地翻译模型初始化失败: {e}")
+            logger.warning("将使用备用翻译模式")
             self._initialized = False
+            self._real_model = False
     
     def translate(self, text: str) -> TranslationResult:
         """使用本地模型翻译"""
-        if not self._initialized:
+        detected_lang, confidence = detect_text_language(text)
+        
+        actual_source = self.source_language if self.source_language != 'auto' else detected_lang
+        
+        if not self._real_model:
             return TranslationResult(
                 original_text=text,
-                translated_text=text,
-                source_language=self.source_language,
+                translated_text="",
+                source_language=actual_source,
                 target_language=self.target_language,
                 confidence=0.0,
                 backend="local_model",
                 success=False,
-                error_message="本地模型未初始化",
+                error_message="本地模型未加载，翻译功能不可用",
             )
         
-        source_lang, _ = detect_text_language(text)
-        
-        translated_text = self._mock_translate(text, source_lang, self.target_language)
-        
-        return TranslationResult(
-            original_text=text,
-            translated_text=translated_text,
-            source_language=source_lang,
-            target_language=self.target_language,
-            confidence=0.7,
-            backend="local_model",
-            success=True,
-        )
+        try:
+            import torch
+            
+            max_length = 512
+            inputs = self._tokenizer(
+                text,
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=max_length
+            )
+            
+            if self.device == 'cuda' and torch.cuda.is_available():
+                inputs = {k: v.to('cuda') for k, v in inputs.items()}
+            
+            with torch.no_grad():
+                outputs = self._model.generate(
+                    **inputs,
+                    max_length=max_length,
+                    num_beams=4,
+                    early_stopping=True
+                )
+            
+            translated = self._tokenizer.decode(outputs[0], skip_special_tokens=True)
+            
+            logger.info(f"[本地翻译] {actual_source}->{self.target_language}: {text[:50]}... -> {translated[:50]}...")
+            
+            return TranslationResult(
+                original_text=text,
+                translated_text=translated,
+                source_language=actual_source,
+                target_language=self.target_language,
+                confidence=0.9,
+                backend=f"local_{self.model_name}",
+                success=True,
+            )
+            
+        except Exception as e:
+            logger.error(f"翻译出错: {e}")
+            return TranslationResult(
+                original_text=text,
+                translated_text="",
+                source_language=actual_source,
+                target_language=self.target_language,
+                confidence=0.0,
+                backend=f"local_{self.model_name}",
+                success=False,
+                error_message=str(e),
+            )
     
-    def _mock_translate(self, text: str, source_lang: str, target_lang: str) -> str:
-        """模拟翻译"""
-        if source_lang == 'zh' and target_lang == 'en':
-            return f"[Local EN] {text}"
-        elif source_lang == 'en' and target_lang == 'zh':
-            return f"[本地中] {text}"
-        return text
+    def translate_batch(self, texts: List[str]) -> List[TranslationResult]:
+        """批量翻译（更高效）"""
+        if not self._real_model:
+            return [self.translate(text) for text in texts]
+        
+        try:
+            import torch
+            
+            results = []
+            batch_size = 8
+            
+            for i in range(0, len(texts), batch_size):
+                batch = texts[i:i + batch_size]
+                
+                inputs = self._tokenizer(
+                    batch,
+                    return_tensors="pt",
+                    padding=True,
+                    truncation=True,
+                    max_length=512
+                )
+                
+                if self.device == 'cuda' and torch.cuda.is_available():
+                    inputs = {k: v.to('cuda') for k, v in inputs.items()}
+                
+                with torch.no_grad():
+                    outputs = self._model.generate(
+                        **inputs,
+                        max_length=512,
+                        num_beams=4,
+                        early_stopping=True
+                    )
+                
+                for j, output in enumerate(outputs):
+                    translated = self._tokenizer.decode(output, skip_special_tokens=True)
+                    source_lang, _ = detect_text_language(batch[j])
+                    
+                    results.append(TranslationResult(
+                        original_text=batch[j],
+                        translated_text=translated,
+                        source_language=source_lang,
+                        target_language=self.target_language,
+                        confidence=0.9,
+                        backend=f"local_{self.model_name}",
+                        success=True,
+                    ))
+            
+            return results
+            
+        except Exception as e:
+            logger.error(f"批量翻译出错: {e}")
+            return [self.translate(text) for text in texts]
 
 
 class DummyTranslator(BaseTranslator):
