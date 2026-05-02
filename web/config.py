@@ -70,6 +70,41 @@ class Settings:
         self.TEMP_DIR.mkdir(parents=True, exist_ok=True)
         self.LOG_DIR.mkdir(parents=True, exist_ok=True)
     
+    def __getattr__(self, name):
+        """
+        向后兼容的属性别名
+        支持旧代码中使用的属性名
+        """
+        aliases = {
+            'VIDEO_FORMATS': 'SUPPORTED_VIDEO_FORMATS',
+            'AUDIO_FORMATS': 'SUPPORTED_AUDIO_FORMATS',
+            'MAX_FILE_SIZE_MB': None,
+        }
+        
+        if name in aliases:
+            actual_name = aliases[name]
+            if actual_name is None:
+                if name == 'MAX_FILE_SIZE_MB':
+                    return self.MAX_FILE_SIZE // (1024 * 1024)
+            return getattr(self, actual_name)
+        
+        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+    
+    @property
+    def VIDEO_FORMATS(self):
+        """兼容别名: 支持视频格式"""
+        return self.SUPPORTED_VIDEO_FORMATS
+    
+    @property
+    def AUDIO_FORMATS(self):
+        """兼容别名: 支持音频格式"""
+        return self.SUPPORTED_AUDIO_FORMATS
+    
+    @property
+    def MAX_FILE_SIZE_MB(self):
+        """兼容别名: 最大文件大小(MB)"""
+        return self.MAX_FILE_SIZE // (1024 * 1024)
+    
     def is_supported_format(self, file_extension: str) -> bool:
         ext = file_extension.lower()
         return ext in self.SUPPORTED_AUDIO_FORMATS or ext in self.SUPPORTED_VIDEO_FORMATS

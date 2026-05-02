@@ -199,8 +199,9 @@ def test_web_module_imports():
         print(f"  ✓ web.config 导入成功")
         print(f"    - UPLOAD_DIR: {settings.UPLOAD_DIR}")
         print(f"    - OUTPUT_DIR: {settings.OUTPUT_DIR}")
-        print(f"    - 支持视频格式: {settings.VIDEO_FORMATS}")
-        print(f"    - 支持音频格式: {settings.AUDIO_FORMATS}")
+        print(f"    - 支持视频格式: {settings.SUPPORTED_VIDEO_FORMATS}")
+        print(f"    - 支持音频格式: {settings.SUPPORTED_AUDIO_FORMATS}")
+        print(f"    - 最大文件大小: {settings.MAX_FILE_SIZE} bytes ({settings.MAX_FILE_SIZE // (1024*1024)} MB)")
         
         from web.tasks import task_manager, ProcessingTask, TaskStatus, ProcessingStage
         print(f"  ✓ web.tasks 导入成功")
