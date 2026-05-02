@@ -279,19 +279,27 @@ class SubtitleEditor {
         
         if (index >= 0 && index < this.subtitles.length) {
             const sub = this.subtitles[index];
-            let displayText = sub.text;
             
             if (sub.is_bilingual) {
-                if (sub.text_zh && sub.text_en) {
-                    displayText = `${sub.text_zh}<br>${sub.text_en}`;
-                } else if (sub.text_zh) {
-                    displayText = sub.text_zh;
-                } else if (sub.text_en) {
-                    displayText = sub.text_en;
+                const text_zh = sub.text_zh || '';
+                const text_en = sub.text_en || '';
+                
+                const has_zh = text_zh.trim().length > 0;
+                const has_en = text_en.trim().length > 0;
+                
+                if (has_zh && has_en) {
+                    subtitleText.innerHTML = `<div>${this.escapeHtml(text_zh)}</div><div class="text-sm opacity-80 mt-1">${this.escapeHtml(text_en)}</div>`;
+                } else if (has_zh) {
+                    subtitleText.innerHTML = `<div>${this.escapeHtml(text_zh)}</div>`;
+                } else if (has_en) {
+                    subtitleText.innerHTML = `<div>${this.escapeHtml(text_en)}</div>`;
+                } else {
+                    subtitleText.innerHTML = `<div>${this.escapeHtml(sub.text)}</div>`;
                 }
+            } else {
+                subtitleText.innerHTML = `<div>${this.escapeHtml(sub.text)}</div>`;
             }
             
-            subtitleText.innerHTML = displayText;
             subtitleText.style.display = 'block';
         } else {
             subtitleText.innerHTML = '';
@@ -349,6 +357,10 @@ class SubtitleEditor {
             row.className = `editor-row hover:bg-gray-50 transition-colors ${this.selectedIndices.has(index) ? 'selected bg-blue-50' : ''}`;
             row.dataset.index = index;
 
+            const combinedText = sub.is_bilingual 
+                ? (sub.text_zh || sub.text_en || sub.text)
+                : sub.text;
+
             row.innerHTML = `
                 <td class="px-2 py-3">
                     <input type="checkbox" class="subtitle-checkbox rounded" 
@@ -368,9 +380,9 @@ class SubtitleEditor {
                 </td>
                 <td class="px-2 py-3">
                     <div class="subtitle-text-display cursor-pointer" data-index="${index}">
-                        ${this.escapeHtml(sub.text)}
+                        ${this._getSegmentDisplayHtml(sub)}
                     </div>
-                    <textarea class="editor-textarea hidden" data-index="${index}">${sub.text}</textarea>
+                    <textarea class="editor-textarea hidden" data-index="${index}">${combinedText}</textarea>
                 </td>
                 <td class="px-2 py-3">
                     <div class="flex items-center space-x-1">
@@ -859,6 +871,39 @@ class SubtitleEditor {
         });
     }
 
+    getCurrentStyle() {
+        const fontSize = document.getElementById('editorFontSize')?.value || 48;
+        const fontColor = document.getElementById('editorFontColor')?.value || '#FFFFFF';
+        const outlineColor = document.getElementById('editorOutlineColor')?.value || '#000000';
+        const outlineWidth = document.getElementById('editorOutlineWidth')?.value || 2;
+        const position = document.getElementById('editorPosition')?.value || 'bottom';
+        const marginV = document.getElementById('editorMarginV')?.value || 40;
+        
+        return {
+            font_name: 'Microsoft YaHei',
+            font_size: parseInt(fontSize),
+            font_color: fontColor,
+            outline_color: outlineColor,
+            outline_width: parseInt(outlineWidth),
+            position: position,
+            margin_v: parseInt(marginV)
+        };
+    }
+
+    hexToAssColor(hexColor, alpha = "00") {
+        hexColor = hexColor.trim().replace('#', '');
+        if (hexColor.length === 3) {
+            hexColor = hexColor.split('').map(c => c + c).join('');
+        }
+        if (hexColor.length !== 6) {
+            return '&H00FFFFFF';
+        }
+        const r = hexColor.substring(0, 2);
+        const g = hexColor.substring(2, 4);
+        const b = hexColor.substring(4, 6);
+        return `&H${alpha}${b}${g}${r}`;
+    }
+
     async save() {
         if (!this.taskId) {
             this.showNotification('没有可保存的任务', 'error');
@@ -866,9 +911,12 @@ class SubtitleEditor {
         }
 
         try {
+            const style = this.getCurrentStyle();
+            
             const saveData = {
                 segments: this.subtitles,
-                output_formats: ['srt', 'ass', 'vtt']
+                output_formats: ['srt', 'ass', 'vtt'],
+                style: style
             };
 
             console.log('[Editor] 保存数据:', saveData);
@@ -914,9 +962,12 @@ class SubtitleEditor {
         }
 
         try {
+            const style = this.getCurrentStyle();
+            
             const saveData = {
                 segments: this.subtitles,
-                output_formats: ['srt', 'ass', 'vtt']
+                output_formats: ['srt', 'ass', 'vtt'],
+                style: style
             };
 
             const response = await fetch(`/api/editor/${this.taskId}/save`, {
@@ -949,7 +1000,7 @@ class SubtitleEditor {
             content = this.generateASS();
         }
 
-        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const blob = new Blob(['\ufeff', content], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -982,6 +1033,29 @@ class SubtitleEditor {
         return sub.text;
     }
 
+    _getSegmentDisplayHtml(sub) {
+        if (sub.is_bilingual) {
+            const text_zh = sub.text_zh || '';
+            const text_en = sub.text_en || '';
+            
+            const has_zh = text_zh.trim().length > 0;
+            const has_en = text_en.trim().length > 0;
+            
+            if (has_zh && has_en) {
+                return `<div class="text-sm">
+                    <span class="text-gray-800 font-medium">${this.escapeHtml(text_zh)}</span>
+                    <br>
+                    <span class="text-gray-500 text-xs">${this.escapeHtml(text_en)}</span>
+                </div>`;
+            } else if (has_zh) {
+                return `<span class="text-gray-800">${this.escapeHtml(text_zh)}</span>`;
+            } else if (has_en) {
+                return `<span class="text-gray-800">${this.escapeHtml(text_en)}</span>`;
+            }
+        }
+        return `<span class="text-gray-800">${this.escapeHtml(sub.text)}</span>`;
+    }
+
     generateSRT() {
         let srt = '';
         
@@ -1009,17 +1083,26 @@ class SubtitleEditor {
     }
 
     generateASS() {
+        const style = this.getCurrentStyle();
+        const primaryColor = this.hexToAssColor(style.font_color, '00');
+        const outlineColor = this.hexToAssColor(style.outline_color, '00');
+        
+        const alignmentMap = { 'bottom': 2, 'middle': 5, 'top': 8 };
+        const alignment = alignmentMap[style.position] || 2;
+        
         let ass = `[Script Info]
+; Script generated by VideoSubtitleAI
 Title: Subtitles
+Original Script: VideoSubtitleAI
 ScriptType: v4.00+
-WrapStyle: 0
-ScaledBorderAndShadow: yes
+Collisions: Normal
 PlayResX: 1920
 PlayResY: 1080
+Timer: 100.0000
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Microsoft YaHei,48,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,1,2,10,10,40,1
+Style: Default,${style.font_name},${style.font_size},${primaryColor},&H000000FF,${outlineColor},&H00000000,0,0,0,0,100,100,0,0,1,${style.outline_width},1,${alignment},10,10,${style.margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

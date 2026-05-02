@@ -116,13 +116,44 @@ class WebSubtitleProcessor:
         base_output_path: str,
         formats: List[str],
         task: ProcessingTask,
+        options: Dict = None,
     ) -> Dict[str, str]:
         
-        from subtitle_models import SubtitleDocument, SubtitleSegment, create_document_from_segments
+        from subtitle_models import SubtitleDocument, SubtitleSegment, create_document_from_segments, SubtitleStyle
         from subtitle_exporter import SubtitleExporter, create_styled_ass_style
         
         output_files = {}
         doc = create_document_from_segments(segments)
+        
+        custom_style = None
+        if options:
+            font_size = options.get('font_size')
+            font_color = options.get('font_color')
+            outline_color = options.get('outline_color')
+            outline_width = options.get('outline_width')
+            position = options.get('position')
+            margin_v = options.get('margin_v')
+            
+            if any([font_size, font_color, outline_color, outline_width, position, margin_v]):
+                custom_style = SubtitleStyle.create_default_style()
+                
+                if font_size:
+                    custom_style.font_size = font_size
+                if outline_width:
+                    custom_style.outline = outline_width
+                if margin_v:
+                    custom_style.margin_v = margin_v
+                
+                if font_color:
+                    custom_style.update_color_from_hex(font_color, "primary")
+                if outline_color:
+                    custom_style.update_color_from_hex(outline_color, "outline")
+                
+                if position:
+                    alignment_map = {'bottom': 2, 'middle': 5, 'top': 8}
+                    custom_style.alignment = alignment_map.get(position, 2)
+                
+                task.add_log(f"使用自定义样式: font_size={font_size}, position={position}", "INFO")
         
         exporter = SubtitleExporter()
         
@@ -132,7 +163,7 @@ class WebSubtitleProcessor:
             task.add_log(f"导出 SRT: {srt_path}", "INFO")
         
         if 'ass' in formats:
-            style = create_styled_ass_style()
+            style = custom_style if custom_style else create_styled_ass_style()
             ass_path = exporter.export_to_ass(doc, f"{base_output_path}.ass", style)
             output_files['ass'] = ass_path
             task.add_log(f"导出 ASS: {ass_path}", "INFO")
@@ -285,6 +316,7 @@ class WebSubtitleProcessor:
                 base_output_path=base_output,
                 formats=formats,
                 task=task,
+                options=options,
             )
             
             if embed_video and is_video and output_files:

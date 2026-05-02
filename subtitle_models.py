@@ -520,7 +520,7 @@ def create_document_from_segments(
             doc_segments.append(seg)
         elif isinstance(seg, dict):
             doc_seg = SubtitleSegment(
-                id=idx,
+                id=seg.get('id', idx),
                 start=seg.get('start', 0.0),
                 end=seg.get('end', 0.0),
                 text=seg.get('text', '').strip(),
@@ -528,7 +528,11 @@ def create_document_from_segments(
                 tokens=seg.get('tokens', []),
                 avg_logprob=seg.get('avg_logprob', 0.0),
                 no_speech_prob=seg.get('no_speech_prob', 0.0),
-                is_bilingual=is_bilingual,
+                text_zh=seg.get('text_zh', ''),
+                text_en=seg.get('text_en', ''),
+                is_bilingual=seg.get('is_bilingual', is_bilingual),
+                bilingual_order=seg.get('bilingual_order', 'zh_en'),
+                style_name=seg.get('style_name'),
             )
             doc_segments.append(doc_seg)
     

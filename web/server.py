@@ -82,6 +82,7 @@ class ProcessOptions(BaseModel):
 class SaveSubtitlesRequest(BaseModel):
     segments: List[Dict[str, Any]]
     output_formats: List[str] = ["srt", "ass", "vtt"]
+    style: Optional[Dict[str, Any]] = None
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -464,6 +465,7 @@ async def save_edited_subtitles(task_id: str, request: SaveSubtitlesRequest):
                 text_zh=seg_data.get('text_zh', ''),
                 text_en=seg_data.get('text_en', ''),
                 is_bilingual=seg_data.get('is_bilingual', False),
+                bilingual_order=seg_data.get('bilingual_order', 'zh_en'),
             )
             doc_segments.append(seg)
         
@@ -479,18 +481,48 @@ async def save_edited_subtitles(task_id: str, request: SaveSubtitlesRequest):
         exporter = SubtitleExporter()
         output_files = {}
         
+        custom_style = None
+        if request.style:
+            font_name = request.style.get('font_name', 'Microsoft YaHei')
+            font_size = int(request.style.get('font_size', 48))
+            font_color = request.style.get('font_color', '#FFFFFF')
+            outline_color = request.style.get('outline_color', '#000000')
+            outline_width = int(request.style.get('outline_width', 2))
+            position = request.style.get('position', 'bottom')
+            margin_v = int(request.style.get('margin_v', 40))
+            
+            alignment_map = {'bottom': 2, 'middle': 5, 'top': 8}
+            alignment = alignment_map.get(position, 2)
+            
+            from subtitle_models import SubtitleStyle
+            custom_style = SubtitleStyle(
+                name="Default",
+                font_name=font_name,
+                font_size=font_size,
+                outline=outline_width,
+                alignment=alignment,
+                margin_v=margin_v,
+            )
+            custom_style.update_color_from_hex(font_color, "primary")
+            custom_style.update_color_from_hex(outline_color, "outline")
+            
+            logger.info(f"[Editor] 使用自定义样式: font_size={font_size}, font_color={font_color}, outline_color={outline_color}")
+        
         if 'srt' in request.output_formats:
             srt_path = exporter.export_to_srt(doc, f"{base_output}.srt")
             output_files['srt'] = srt_path
+            logger.info(f"[Editor] 导出 SRT: {srt_path}")
         
         if 'ass' in request.output_formats:
-            style = create_styled_ass_style()
+            style = custom_style if custom_style else create_styled_ass_style()
             ass_path = exporter.export_to_ass(doc, f"{base_output}.ass", style)
             output_files['ass'] = ass_path
+            logger.info(f"[Editor] 导出 ASS: {ass_path}")
         
         if 'vtt' in request.output_formats:
             vtt_path = exporter.export_to_vtt(doc, f"{base_output}.vtt")
             output_files['vtt'] = vtt_path
+            logger.info(f"[Editor] 导出 VTT: {vtt_path}")
         
         task.output_files.update(output_files)
         

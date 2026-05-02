@@ -283,8 +283,13 @@ class SubtitleExporter:
             raise ValueError(f"不支持的字幕格式: {format_type}")
         
         try:
-            with open(output_path, 'w', encoding=encoding) as f:
-                f.write(content)
+            if format_type == 'ass':
+                with open(output_path, 'w', encoding=encoding) as f:
+                    f.write('\ufeff')
+                    f.write(content)
+            else:
+                with open(output_path, 'w', encoding=encoding) as f:
+                    f.write(content)
             
             logger.info(f"字幕文件已生成: {output_path}")
             return str(output_path)
