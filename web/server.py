@@ -270,15 +270,21 @@ async def start_processing(task_id: str, options: ProcessOptions):
     print(f"[Server] 启动处理任务: {task_id}, 模型: {options.model}, 语言: {options.language}")
     
     async def process_wrapper(t: ProcessingTask):
+        if len(t.input_files) > 1:
+            result = await processor.process_batch(t)
+        else:
+            result = await processor.process_single_file(t)
+        return result
+    
+    async def process_and_monitor(t: ProcessingTask):
         monitor_task = asyncio.create_task(task_progress_monitor(t, interval=0.3))
         
         try:
-            if len(t.input_files) > 1:
-                result = await processor.process_batch(t)
-            else:
-                result = await processor.process_single_file(t)
-            return result
+            return await task_manager.start_task(t.task_id, process_wrapper)
         finally:
+            await ws_manager.send_task_progress(t)
+            await ws_manager.send_task_status_change(t)
+            
             monitor_task.cancel()
             try:
                 await monitor_task
@@ -287,9 +293,7 @@ async def start_processing(task_id: str, options: ProcessOptions):
             except Exception as e:
                 print(f"[Server] Monitor task error: {e}")
     
-    asyncio.create_task(
-        task_manager.start_task(task_id, process_wrapper)
-    )
+    asyncio.create_task(process_and_monitor(task))
     
     return {
         "success": True,

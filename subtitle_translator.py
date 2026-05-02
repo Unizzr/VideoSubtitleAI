@@ -641,7 +641,7 @@ class SubtitleTranslator:
             except Exception as e:
                 logger.warning(f"在线API翻译后端初始化失败: {e}")
         
-        if local_model_name or self.backend in [TranslationBackend.LOCAL_MODEL, TranslationBackend.AUTO]:
+        if local_model_name or self.backend == TranslationBackend.LOCAL_MODEL:
             try:
                 self.translators['local'] = LocalModelTranslator(
                     source_language=self.source_language,
@@ -664,7 +664,7 @@ class SubtitleTranslator:
     
     def _select_default_translator(self):
         """选择默认翻译后端"""
-        priority = ['local', 'online', 'whisper', 'dummy']
+        priority = ['online', 'local', 'whisper', 'dummy']
         
         for key in priority:
             if key in self.translators and self.translators[key].is_initialized:
@@ -892,6 +892,10 @@ def get_translator(
         _default_translator = SubtitleTranslator(
             source_language=source_language,
             target_language=target_language,
+            backend=TranslationBackend.ONLINE,
+            api_type="baidu",      # 添加这行
+            app_id="20260502002605795",    # 添加这行
+            api_key="RRDAlRQmiOHAfv1vfW1c",
         )
     
     return _default_translator
