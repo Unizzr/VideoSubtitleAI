@@ -1,0 +1,22 @@
+WEBVTT
+
+STYLE
+::cue {
+  background-color: transparent;
+  color: white;
+  font-family: 'Microsoft YaHei', sans-serif;
+  font-size: 24px;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+}
+
+00001
+00:00:00.000 --> 00:00:02.500
+你好，世界
+
+00002
+00:00:02.500 --> 00:00:05.000
+这是一个测试
+
+00003
+00:00:05.000 --> 00:00:07.500
+Hello World
