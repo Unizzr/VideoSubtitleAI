@@ -1,0 +1,25 @@
+# VideoSubtitleAI - 本地离线音视频转字幕工具
+# 依赖包列表
+
+# 核心依赖
+openai-whisper>=20231117
+
+# PyTorch (Whisper需要，根据系统环境选择合适版本)
+# 安装GPU版本 (推荐，速度快):
+# pip3 install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+#
+# 或者安装CPU版本:
+# pip3 install torch torchvision torchaudio
+#
+# 注意: 以下仅为最小依赖，实际安装时请根据需求安装完整版PyTorch
+torch>=2.0.0
+
+# 音频处理 (可选，FFmpeg通常需要单独安装)
+# ffmpeg-python>=0.2.0
+# pydub>=0.25.1
+
+# 进度条显示
+tqdm>=4.66.0
+
+# 其他工具
+numpy>=1.24.0
