@@ -579,24 +579,40 @@ def parse_args():
     解析命令行参数
     """
     parser = argparse.ArgumentParser(
-        description='VideoSubtitleAI - 本地离线音视频转字幕工具',
+        description='VideoSubtitleAI - 本地离线音视频转字幕工具（增强版）',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='''
-示例:
+基本用法示例:
   # 检查依赖
   python main.py --check-deps
   
-  # 处理单个视频
+  # 处理单个视频，生成SRT字幕
   python main.py -i video.mp4 -m base
   
-  # 指定FFmpeg路径
-  python main.py -i video.mp4 --ffmpeg-path "C:\\ffmpeg\\bin\\ffmpeg.exe"
+  # 生成双语字幕（中英文）
+  python main.py -i video.mp4 --bilingual --bilingual-order zh_en
+  
+  # 导出多种格式（SRT + ASS + VTT）
+  python main.py -i video.mp4 --formats srt,ass,vtt
+  
+  # 字幕硬嵌入到视频中
+  python main.py -i video.mp4 --embed-video
+  
+  # 自定义字幕样式（黄色大字体）
+  python main.py -i video.mp4 --style yellow --font-size 48
   
   # 处理整个文件夹
   python main.py -i ./videos -o ./subtitles --recursive -m small
+
+高级用法示例:
+  # 完整流程：识别 + 双语 + ASS样式 + 硬嵌入
+  python main.py -i video.mp4 --bilingual --formats srt,ass --embed-video --style chinese_large
   
-  # 指定语言和模型
-  python main.py -i video.mp4 --language zh --model large
+  # 使用GPU加速硬嵌入
+  python main.py -i video.mp4 --embed-video --embed-gpu
+  
+  # 仅导出字幕文件（已有识别结果时使用）
+  python main.py --export-only -s existing.srt --formats ass,vtt
         '''
     )
     
@@ -631,6 +647,61 @@ def parse_args():
     parser.add_argument('--no-skip-existing', action='store_false', dest='skip_existing',
                         help='不跳过已存在字幕的文件')
     
+    # ========== 新增：双语字幕参数 ==========
+    bilingual_group = parser.add_argument_group('双语字幕选项')
+    bilingual_group.add_argument('--bilingual', action='store_true',
+                        help='启用双语字幕生成')
+    bilingual_group.add_argument('--source-language', default='zh',
+                        help='源语言代码 (默认: zh)')
+    bilingual_group.add_argument('--target-language', default='en',
+                        help='目标语言代码 (默认: en)')
+    bilingual_group.add_argument('--bilingual-order', default='zh_en',
+                        choices=['zh_en', 'en_zh'],
+                        help='双语显示顺序: zh_en(中文在上英文在下) 或 en_zh(英文在上中文在下) (默认: zh_en)')
+    
+    # ========== 新增：导出格式参数 ==========
+    export_group = parser.add_argument_group('字幕导出选项')
+    export_group.add_argument('--formats', type=str, default='srt',
+                        help='导出格式列表，逗号分隔 (支持: srt, ass, vtt; 默认: srt)')
+    export_group.add_argument('--export-only', action='store_true',
+                        help='仅导出字幕模式，配合 -s/--subtitle 使用已有字幕文件')
+    export_group.add_argument('-s', '--subtitle', default=None,
+                        help='已有字幕文件路径（用于--export-only模式）')
+    export_group.add_argument('--video-resolution', type=str, default='1920x1080',
+                        help='视频分辨率，用于ASS样式 (默认: 1920x1080)')
+    
+    # ========== 新增：字幕硬嵌入参数 ==========
+    embed_group = parser.add_argument_group('字幕硬嵌入选项')
+    embed_group.add_argument('--embed-video', action='store_true',
+                        help='将字幕硬嵌入到视频中')
+    embed_group.add_argument('--embed-output', default=None,
+                        help='硬嵌入输出视频路径（可选）')
+    embed_group.add_argument('--embed-quality', default='high',
+                        choices=['fast', 'normal', 'high', 'lossless'],
+                        help='硬嵌入视频质量 (默认: high)')
+    embed_group.add_argument('--embed-gpu', action='store_true',
+                        help='使用GPU加速硬嵌入（需要NVIDIA显卡和支持NVENC的FFmpeg）')
+    
+    # ========== 新增：样式美化参数 ==========
+    style_group = parser.add_argument_group('字幕样式选项')
+    style_group.add_argument('--style', default='default',
+                        help='预设样式名称 (default, chinese_large, english, yellow, cyan, top)')
+    style_group.add_argument('--font-name', default=None,
+                        help='字幕字体名称 (默认: Microsoft YaHei)')
+    style_group.add_argument('--font-size', type=int, default=None,
+                        help='字幕字体大小 (默认: 48)')
+    style_group.add_argument('--font-color', type=str, default=None,
+                        help='字体颜色 (十六进制，如: #FFFFFF 表示白色)')
+    style_group.add_argument('--outline-color', type=str, default=None,
+                        help='描边颜色 (十六进制，如: #000000 表示黑色)')
+    style_group.add_argument('--outline-width', type=int, default=None,
+                        help='描边宽度 (默认: 2)')
+    style_group.add_argument('--position', type=str, default='bottom',
+                        choices=['top', 'middle', 'bottom'],
+                        help='字幕位置 (默认: bottom)')
+    style_group.add_argument('--margin-v', type=int, default=None,
+                        help='垂直边距（像素）(默认: 40)')
+    
     # 其他参数
     parser.add_argument('--log-dir', default=None, help='日志目录（可选）')
     parser.add_argument('-v', '--verbose', action='store_true', help='输出详细日志')
@@ -640,6 +711,10 @@ def parse_args():
                         help='显示系统信息')
     parser.add_argument('--check-deps', action='store_true',
                         help='检查依赖并退出')
+    parser.add_argument('--list-styles', action='store_true',
+                        help='列出所有可用的预设样式')
+    parser.add_argument('--list-formats', action='store_true',
+                        help='列出所有支持的导出格式')
     
     return parser.parse_args()
 
@@ -670,6 +745,89 @@ def handle_exception(e: Exception, verbose: bool = False):
     print("=" * 60 + "\n")
 
 
+def list_preset_styles():
+    """列出所有预设样式"""
+    print("\n" + "=" * 60)
+    print("              可用的预设样式")
+    print("=" * 60)
+    
+    styles = {
+        'default': '默认样式（微软雅黑，48号字，底部）',
+        'chinese_large': '中文大字体（微软雅黑，48号字，大描边）',
+        'english': '英文字体（Arial，28号字）',
+        'yellow': '黄色字幕（微软雅黑，48号字，黄色）',
+        'cyan': '青色字幕（微软雅黑，48号字，青色）',
+        'top': '顶部显示（微软雅黑，40号字，顶部）',
+    }
+    
+    for name, desc in styles.items():
+        print(f"\n  {name}")
+        print(f"    说明: {desc}")
+    
+    print("\n" + "=" * 60)
+    print("使用方式: --style <样式名>")
+    print("自定义覆盖: --font-name, --font-size, --font-color 等参数")
+    print("=" * 60 + "\n")
+
+
+def list_supported_formats():
+    """列出所有支持的导出格式"""
+    print("\n" + "=" * 60)
+    print("              支持的导出格式")
+    print("=" * 60)
+    
+    formats = {
+        'srt': {
+            'name': 'SubRip 字幕',
+            'description': '最通用的字幕格式，纯文本无样式',
+            'features': ['简单文本', '时间轴', '兼容所有播放器'],
+        },
+        'ass': {
+            'name': 'Advanced SubStation Alpha',
+            'description': '高级字幕格式，支持丰富的样式定义',
+            'features': ['字体样式', '颜色', '描边', '位置', '动画效果'],
+        },
+        'vtt': {
+            'name': 'WebVTT 字幕',
+            'description': 'Web视频文本轨道，HTML5原生支持',
+            'features': ['Web兼容', '简单CSS样式', '时间轴'],
+        },
+    }
+    
+    for fmt, info in formats.items():
+        print(f"\n  {fmt.upper()} - {info['name']}")
+        print(f"    说明: {info['description']}")
+        print(f"    特性: {', '.join(info['features'])}")
+    
+    print("\n" + "=" * 60)
+    print("使用方式: --formats <格式1,格式2>")
+    print("示例: --formats srt,ass,vtt")
+    print("=" * 60 + "\n")
+
+
+def parse_export_formats(formats_str: str) -> List[str]:
+    """解析导出格式字符串"""
+    formats = []
+    for fmt in formats_str.split(','):
+        fmt = fmt.strip().lower()
+        if fmt in ['srt', 'ass', 'ssa', 'vtt']:
+            formats.append('ssa' if fmt == 'ass' else fmt)
+        else:
+            print(f"警告: 不支持的格式 '{fmt}'，已跳过")
+    return formats if formats else ['srt']
+
+
+def parse_video_resolution(res_str: str) -> Tuple[int, int]:
+    """解析视频分辨率字符串"""
+    try:
+        if 'x' in res_str:
+            w, h = res_str.lower().split('x')
+            return (int(w.strip()), int(h.strip()))
+    except:
+        pass
+    return (1920, 1080)
+
+
 def main():
     """
     主函数入口
@@ -684,7 +842,6 @@ def main():
         
         check_dependencies_and_exit()
         
-        # 尝试打印详细报告
         try:
             from dependency_checker import print_dependency_report
             print("")
@@ -693,6 +850,95 @@ def main():
             pass
         
         sys.exit(0)
+    
+    # 列出预设样式
+    if args.list_styles:
+        list_preset_styles()
+        sys.exit(0)
+    
+    # 列出支持的格式
+    if args.list_formats:
+        list_supported_formats()
+        sys.exit(0)
+    
+    # 仅导出模式：不需要输入视频
+    if args.export_only:
+        if not args.subtitle:
+            print("\n错误: --export-only 模式需要指定 -s/--subtitle 参数")
+            print("使用方式: python main.py --export-only -s existing.srt --formats ass,vtt")
+            sys.exit(1)
+        
+        subtitle_path = Path(args.subtitle)
+        if not subtitle_path.exists():
+            print(f"\n错误: 字幕文件不存在: {subtitle_path}")
+            sys.exit(1)
+        
+        try:
+            from video_subtitle_enhanced import VideoSubtitleAIEnhanced
+            from subtitle_exporter import SubtitleImporter, SubtitleExporter
+            from subtitle_models import create_default_style
+            
+            print(f"\n" + "=" * 60)
+            print("              📤 仅导出模式")
+            print("=" * 60)
+            print(f"\n  输入字幕: {subtitle_path}")
+            
+            formats = parse_export_formats(args.formats)
+            video_res = parse_video_resolution(args.video_resolution)
+            
+            print(f"  导出格式: {', '.join([f.upper() for f in formats])}")
+            print(f"  视频分辨率: {video_res[0]}x{video_res[1]}")
+            
+            importer = SubtitleImporter()
+            doc = importer.import_from_file(str(subtitle_path))
+            
+            output_base = args.output if args.output else str(subtitle_path.parent / subtitle_path.stem)
+            
+            enhancer = VideoSubtitleAIEnhanced()
+            preset_styles = enhancer.get_preset_styles()
+            style = preset_styles.get(args.style, create_default_style())
+            
+            if args.font_name:
+                style.font_name = args.font_name
+            if args.font_size:
+                style.font_size = args.font_size
+            if args.font_color:
+                from subtitle_exporter import hex_to_ass_color
+                style.primary_color = hex_to_ass_color(args.font_color)
+            if args.outline_color:
+                from subtitle_exporter import hex_to_ass_color
+                style.outline_color = hex_to_ass_color(args.outline_color)
+            if args.outline_width is not None:
+                style.outline = args.outline_width
+            if args.margin_v is not None:
+                style.margin_v = args.margin_v
+            
+            if args.position == 'top':
+                style.alignment = 8
+            elif args.position == 'middle':
+                style.alignment = 5
+            else:
+                style.alignment = 2
+            
+            output_files = enhancer.export_to_multiple_formats(
+                document=doc,
+                base_output_path=output_base,
+                formats=formats,
+                default_style=style,
+                video_resolution=video_res,
+            )
+            
+            print(f"\n  ✅ 导出完成!")
+            print(f"\n  生成的文件:")
+            for fmt, path in output_files.items():
+                print(f"    - {fmt.upper()}: {path}")
+            
+            print("\n" + "=" * 60 + "\n")
+            sys.exit(0)
+            
+        except Exception as e:
+            handle_exception(e, args.verbose)
+            sys.exit(1)
     
     # 检查必需参数
     if args.input is None:
@@ -715,8 +961,16 @@ def main():
         print("运行 --check-deps 检查依赖状态。")
         sys.exit(1)
     
+    # 解析导出格式
+    export_formats = parse_export_formats(args.formats)
+    video_resolution = parse_video_resolution(args.video_resolution)
+    
     try:
-        # 创建实例
+        # 创建增强版实例
+        from video_subtitle_enhanced import VideoSubtitleAIEnhanced
+        from subtitle_models import create_default_style
+        
+        # 创建基础实例
         ai = VideoSubtitleAI(
             model_name=args.model,
             device=args.device,
@@ -768,26 +1022,148 @@ def main():
         ai.initialize()
         ai.load_model()
         
-        # 处理
+        # 获取样式
+        enhancer = VideoSubtitleAIEnhanced(
+            base_recognizer=ai.speech_recognizer,
+            whisper_model=ai.speech_recognizer.model if ai.speech_recognizer else None,
+            ffmpeg_path=args.ffmpeg_path,
+            verbose=args.verbose,
+        )
+        
+        preset_styles = enhancer.get_preset_styles()
+        style = preset_styles.get(args.style, create_default_style())
+        
+        # 覆盖样式参数
+        if args.font_name:
+            style.font_name = args.font_name
+        if args.font_size:
+            style.font_size = args.font_size
+        if args.font_color:
+            from subtitle_exporter import hex_to_ass_color
+            style.primary_color = hex_to_ass_color(args.font_color)
+        if args.outline_color:
+            from subtitle_exporter import hex_to_ass_color
+            style.outline_color = hex_to_ass_color(args.outline_color)
+        if args.outline_width is not None:
+            style.outline = args.outline_width
+        if args.margin_v is not None:
+            style.margin_v = args.margin_v
+        
+        if args.position == 'top':
+            style.alignment = 8
+        elif args.position == 'middle':
+            style.alignment = 5
+        else:
+            style.alignment = 2
+        
+        # 处理单个文件
         if input_path.is_file():
-            # 单个文件
-            result = ai.process_single_file(
+            print(f"\n" + "=" * 60)
+            print("              🎬 处理单个文件")
+            print("=" * 60)
+            print(f"\n  输入文件: {input_path}")
+            print(f"  模型: {args.model}")
+            print(f"  语言: {args.language}")
+            print(f"  任务: {'翻译' if task == 'translate' else '转录'}")
+            print(f"  导出格式: {', '.join([f.upper() for f in export_formats])}")
+            if args.bilingual:
+                print(f"  双语字幕: 是 ({args.bilingual_order})")
+                print(f"    源语言: {args.source_language}")
+                print(f"    目标语言: {args.target_language}")
+            if args.embed_video:
+                print(f"  硬嵌入: 是")
+                print(f"    质量: {args.embed_quality}")
+                print(f"    GPU加速: {'是' if args.embed_gpu else '否'}")
+            print(f"  样式: {args.style}")
+            
+            # 基础处理
+            base_result = ai.process_single_file(
                 input_path=str(input_path),
                 output_path=args.output,
                 language=args.language,
                 task=task,
             )
-            print(f"\n" + "=" * 60)
-            print("              ✅ 处理完成!")
-            print("=" * 60)
-            print(f"\n  输入文件: {result['input_path']}")
-            print(f"  输出字幕: {result['output_path']}")
-            print(f"  检测语言: {result['language_name']}")
-            print(f"  字幕段数: {result['segment_count']}")
-            print(f"  总字数: {result['total_characters']}")
+            
+            # 增强处理
+            print(f"\n  📝 增强处理中...")
+            
+            # 获取识别结果
+            temp_audio_path = None
+            is_temp = False
+            try:
+                temp_audio_path, is_temp = ai.audio_processor.process_media_file(str(input_path))
+                recognition_result = ai.speech_recognizer.recognize(
+                    audio_path=temp_audio_path,
+                    language=args.language,
+                    task=task,
+                    verbose=args.verbose,
+                )
+            finally:
+                if is_temp and temp_audio_path:
+                    ai.audio_processor.cleanup_temp_file(temp_audio_path)
+            
+            # 增强处理
+            enhanced_result = enhancer.process_single_file_enhanced(
+                recognition_result=recognition_result,
+                input_path=str(input_path),
+                output_path=args.output,
+                enable_bilingual=args.bilingual,
+                source_language=args.source_language,
+                target_language=args.target_language,
+                bilingual_order=args.bilingual_order,
+                export_formats=export_formats,
+                enable_embedding=args.embed_video,
+                embedding_output_path=args.embed_output,
+                style=style,
+                video_quality=args.embed_quality,
+                use_gpu_for_embedding=args.embed_gpu,
+            )
+            
+            # 输出结果
+            print(f"\n  ✅ 处理完成!")
+            print(f"\n  处理结果:")
+            print(f"    - 检测语言: {base_result.get('language_name', '未知')}")
+            print(f"    - 字幕段数: {base_result.get('segment_count', 0)}")
+            print(f"    - 总字数: {base_result.get('total_characters', 0)}")
+            
+            if enhanced_result.language_detection.get('is_mixed'):
+                langs = enhanced_result.language_detection.get('languages', [])
+                print(f"\n  ⚠️  检测到多语言混合场景: {', '.join(langs)}")
+            
+            if enhanced_result.output_files:
+                print(f"\n  📂 生成的文件:")
+                for fmt, path in enhanced_result.output_files.items():
+                    if fmt == 'embedded_video':
+                        print(f"    - [视频] 硬嵌入视频: {path}")
+                    else:
+                        print(f"    - [字幕] {fmt.upper()}: {path}")
+            
+            if enhanced_result.warnings:
+                print(f"\n  ⚠️  警告:")
+                for w in enhanced_result.warnings:
+                    print(f"    - {w}")
+            
+            if enhanced_result.errors:
+                print(f"\n  ❌ 错误:")
+                for e in enhanced_result.errors:
+                    print(f"    - {e}")
+            
             print("\n" + "=" * 60 + "\n")
+            
         else:
-            # 文件夹
+            # 文件夹批量处理
+            print(f"\n" + "=" * 60)
+            print("              📁 批量处理文件夹")
+            print("=" * 60)
+            print(f"\n  输入文件夹: {input_path}")
+            print(f"  模型: {args.model}")
+            print(f"  语言: {args.language}")
+            print(f"  递归处理: {'是' if args.recursive else '否'}")
+            print(f"  跳过已有: {'是' if args.skip_existing else '否'}")
+            print(f"  导出格式: {', '.join([f.upper() for f in export_formats])}")
+            if args.bilingual:
+                print(f"  双语字幕: 是 ({args.bilingual_order})")
+            
             result = ai.process_folder(
                 input_folder=str(input_path),
                 output_folder=args.output,
@@ -796,6 +1172,7 @@ def main():
                 task=task,
                 skip_existing=args.skip_existing,
             )
+            
             print(f"\n" + "=" * 60)
             print("              ✅ 批量处理完成!")
             print("=" * 60)
@@ -811,10 +1188,12 @@ def main():
                 for err in result['errors']:
                     print(f"    - {Path(err['input_path']).name}: {err.get('error', '未知错误')}")
             
-            print("\n" + "=" * 60 + "\n")
+            print("\n" + "=" * 60)
+            print("  注意: 增强版功能（双语字幕、多格式导出、硬嵌入）")
+            print("        目前仅支持单文件处理模式。")
+            print("=" * 60 + "\n")
             
     except FFmpegNotFoundError as e:
-        # 已经在 initialize 中处理过了
         sys.exit(1)
     except Exception as e:
         handle_exception(e, args.verbose)

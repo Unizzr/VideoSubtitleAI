@@ -49,6 +49,39 @@ colorama>=0.4.6
 packaging>=23.0
 
 # ============================================================================
+# 双语字幕翻译功能可选依赖
+# ============================================================================
+
+# 在线翻译API支持
+# requests>=2.28.0  # 用于百度/Google/DeepL翻译API
+
+# 本地翻译模型（Helsinki-NLP OPUS-MT）
+# transformers>=4.30.0
+# sentencepiece>=0.1.99
+# torch>=2.0.0  # 已在必需依赖中
+
+# ============================================================================
+# 增强功能说明
+# ============================================================================
+#
+# 新增功能模块：
+# 1. subtitle_models.py - 统一数据模型（字幕段、样式、文档）
+# 2. subtitle_translator.py - 翻译模块（支持多后端）
+# 3. subtitle_editor.py - 字幕编辑（撤销/重做、时间轴调整）
+# 4. subtitle_exporter.py - 多格式导出（SRT/ASS/VTT）
+# 5. subtitle_embedder.py - 字幕硬嵌入（FFmpeg烧录）
+# 6. language_detector.py - 语言检测优化（多语言混合）
+# 7. video_subtitle_enhanced.py - 增强版主模块
+#
+# 使用示例：
+# - 生成双语字幕：python main.py -i video.mp4 --bilingual
+# - 导出多种格式：python main.py -i video.mp4 --formats srt,ass,vtt
+# - 字幕硬嵌入：python main.py -i video.mp4 --embed-video
+# - 自定义样式：python main.py -i video.mp4 --style yellow --font-size 48
+# - 仅导出模式：python main.py --export-only -s existing.srt --formats ass
+#
+
+# ============================================================================
 # 系统工具（必须单独安装）
 # ============================================================================
 #
