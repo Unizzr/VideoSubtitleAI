@@ -9,7 +9,7 @@ import sys
 import argparse
 import traceback
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Callable
+from typing import Optional, List, Dict, Any, Callable, Tuple
 
 
 def check_dependencies_and_exit() -> bool:
