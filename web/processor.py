@@ -304,12 +304,22 @@ class WebSubtitleProcessor:
             task.update_stage(ProcessingStage.COMPLETED, "处理完成", 100)
             task.add_log("处理流程完成", "INFO")
             
+            from subtitle_models import SubtitleSegment
+            segments_dict = []
+            for seg in segments:
+                if isinstance(seg, SubtitleSegment):
+                    segments_dict.append(seg.to_dict())
+                elif isinstance(seg, dict):
+                    segments_dict.append(seg)
+                else:
+                    segments_dict.append(str(seg))
+            
             return {
                 'success': True,
                 'output_files': output_files,
-                'segments': segments,
+                'segments': segments_dict,
                 'detected_language': detected_language,
-                'segment_count': len(segments),
+                'segment_count': len(segments_dict),
             }
             
         except Exception as e:
