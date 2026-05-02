@@ -346,6 +346,7 @@ class WebSubtitleProcessor:
                         from subtitle_models import SubtitleDocument, create_document_from_segments
                         doc = create_document_from_segments(result['segments'])
                         result['document_json'] = doc.to_json()
+                        result['subtitle_document'] = doc.to_dict()
                     except Exception as e:
                         task.add_log(f"序列化字幕文档失败: {e}", "WARNING")
             

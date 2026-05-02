@@ -400,6 +400,50 @@ async def download_file(task_id: str, format_type: str):
     )
 
 
+@app.get("/api/video/{task_id}/{filename}")
+async def get_video_file(task_id: str, filename: str):
+    task = task_manager.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail=f"任务不存在: {task_id}")
+    
+    video_path = None
+    
+    if task.input_files and len(task.input_files) > 0:
+        for input_file in task.input_files:
+            input_path = Path(input_file)
+            if input_path.name == filename:
+                video_path = input_path
+                break
+    
+    if video_path is None:
+        upload_dir = settings.UPLOAD_DIR
+        for file_path in upload_dir.glob("*"):
+            if file_path.name == filename or file_path.name.endswith(filename):
+                video_path = file_path
+                break
+    
+    if video_path is None or not video_path.exists():
+        raise HTTPException(status_code=404, detail="视频文件不存在")
+    
+    ext = video_path.suffix.lower()
+    media_type = "video/mp4"
+    if ext == ".webm":
+        media_type = "video/webm"
+    elif ext == ".ogg":
+        media_type = "video/ogg"
+    elif ext == ".mov":
+        media_type = "video/quicktime"
+    elif ext == ".avi":
+        media_type = "video/x-msvideo"
+    elif ext == ".mkv":
+        media_type = "video/x-matroska"
+    
+    return FileResponse(
+        path=str(video_path),
+        media_type=media_type,
+    )
+
+
 @app.post("/api/editor/{task_id}/save")
 async def save_edited_subtitles(task_id: str, request: SaveSubtitlesRequest):
     task = task_manager.get_task(task_id)

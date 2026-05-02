@@ -8,6 +8,10 @@ class SubtitleEditor {
         this.history = [];
         this.historyIndex = -1;
         this.ws = null;
+        this.videoElement = null;
+        this.isPlaying = false;
+        this.currentSubtitleIndex = -1;
+        this.duration = 0;
         
         this.init();
     }
@@ -15,7 +19,44 @@ class SubtitleEditor {
     init() {
         this.taskId = this.getQueryParam('task_id');
         this.bindEvents();
+        this.initVideoPlayer();
         this.loadSubtitles();
+    }
+
+    initVideoPlayer() {
+        const previewContainer = document.getElementById('videoPreview');
+        if (!previewContainer) return;
+
+        const video = document.createElement('video');
+        video.id = 'videoPlayer';
+        video.className = 'w-full h-full object-contain';
+        video.controls = false;
+        
+        const placeholder = previewContainer.querySelector('.absolute.inset-0');
+        if (placeholder) {
+            placeholder.innerHTML = '';
+            placeholder.appendChild(video);
+        }
+        
+        this.videoElement = video;
+        
+        video.addEventListener('timeupdate', () => this.onTimeUpdate());
+        video.addEventListener('loadedmetadata', () => {
+            this.duration = video.duration;
+            const timeSlider = document.getElementById('timeSlider');
+            if (timeSlider) {
+                timeSlider.max = this.duration;
+            }
+            this.updateTimeDisplay();
+        });
+        video.addEventListener('play', () => {
+            this.isPlaying = true;
+            this.updatePlayButton();
+        });
+        video.addEventListener('pause', () => {
+            this.isPlaying = false;
+            this.updatePlayButton();
+        });
     }
 
     getQueryParam(name) {
@@ -58,7 +99,32 @@ class SubtitleEditor {
         cancelExport.addEventListener('click', () => this.hideExportModal());
         confirmExport.addEventListener('click', () => this.exportSubtitles());
 
+        this.bindVideoEvents();
         this.bindStyleEvents();
+    }
+
+    bindVideoEvents() {
+        const playPauseBtn = document.getElementById('playPauseButton');
+        const timeSlider = document.getElementById('timeSlider');
+
+        if (playPauseBtn) {
+            playPauseBtn.addEventListener('click', () => {
+                if (!this.videoElement) return;
+                if (this.isPlaying) {
+                    this.videoElement.pause();
+                } else {
+                    this.videoElement.play();
+                }
+            });
+        }
+
+        if (timeSlider) {
+            timeSlider.addEventListener('input', (e) => {
+                if (!this.videoElement) return;
+                const newTime = parseFloat(e.target.value);
+                this.videoElement.currentTime = newTime;
+            });
+        }
     }
 
     bindStyleEvents() {
@@ -112,22 +178,160 @@ class SubtitleEditor {
 
             const task = await response.json();
             
-            if (task.result && task.result.subtitle_document) {
-                this.subtitles = task.result.subtitle_document.segments || [];
-                this.originalSubtitles = JSON.parse(JSON.stringify(this.subtitles));
-            } else if (task.result) {
-                this.subtitles = [];
-                this.originalSubtitles = [];
+            console.log('[Editor] 加载任务数据:', task);
+            
+            let segments = [];
+            
+            if (task.result && task.result.subtitle_document && task.result.subtitle_document.segments) {
+                segments = task.result.subtitle_document.segments;
+                console.log('[Editor] 从 subtitle_document 加载:', segments.length, '段');
+            } else if (task.result && task.result.segments) {
+                segments = task.result.segments;
+                console.log('[Editor] 从 result.segments 加载:', segments.length, '段');
+            } else if (task.result && task.result.document_json) {
+                try {
+                    const doc = JSON.parse(task.result.document_json);
+                    segments = doc.segments || [];
+                    console.log('[Editor] 从 document_json 加载:', segments.length, '段');
+                } catch (e) {
+                    console.error('[Editor] 解析 document_json 失败:', e);
+                }
             }
+            
+            this.subtitles = segments.map((seg, index) => ({
+                id: seg.id !== undefined ? seg.id : index,
+                start: seg.start !== undefined ? seg.start : 0,
+                end: seg.end !== undefined ? seg.end : 0,
+                text: seg.text || '',
+                text_zh: seg.text_zh || '',
+                text_en: seg.text_en || '',
+                is_bilingual: seg.is_bilingual || false,
+                language: seg.language || 'unknown'
+            }));
+            
+            this.originalSubtitles = JSON.parse(JSON.stringify(this.subtitles));
+            
+            console.log('[Editor] 处理后的字幕:', this.subtitles.length, '段');
 
             this.renderSubtitles();
             this.updateStats();
             this.saveState();
+            
+            this.loadVideoPreview(task);
 
         } catch (error) {
+            console.error('[Editor] 加载失败:', error);
             this.showNotification('加载失败: ' + error.message, 'error');
             this.renderEmptyState();
         }
+    }
+
+    async loadVideoPreview(task) {
+        if (!this.videoElement || !task.input_files || task.input_files.length === 0) {
+            return;
+        }
+        
+        const inputFile = task.input_files[0];
+        if (!inputFile) return;
+        
+        const filePath = inputFile.replace(/\\/g, '/');
+        const fileName = filePath.split('/').pop();
+        
+        const videoUrl = `/api/video/${this.taskId}/${fileName}`;
+        
+        console.log('[Editor] 尝试加载视频:', videoUrl);
+        
+        this.videoElement.src = videoUrl;
+        this.videoElement.load();
+    }
+
+    onTimeUpdate() {
+        if (!this.videoElement || this.subtitles.length === 0) return;
+        
+        const currentTime = this.videoElement.currentTime;
+        
+        const timeSlider = document.getElementById('timeSlider');
+        if (timeSlider) {
+            timeSlider.value = currentTime;
+        }
+        
+        this.updateTimeDisplay();
+        
+        let foundIndex = -1;
+        for (let i = 0; i < this.subtitles.length; i++) {
+            const sub = this.subtitles[i];
+            if (currentTime >= sub.start && currentTime <= sub.end) {
+                foundIndex = i;
+                break;
+            }
+        }
+        
+        if (foundIndex !== this.currentSubtitleIndex) {
+            this.currentSubtitleIndex = foundIndex;
+            this.updateCurrentSubtitle(foundIndex);
+            this.highlightSubtitleRow(foundIndex);
+        }
+    }
+
+    updateCurrentSubtitle(index) {
+        const subtitleText = document.getElementById('currentSubtitleText');
+        if (!subtitleText) return;
+        
+        if (index >= 0 && index < this.subtitles.length) {
+            const sub = this.subtitles[index];
+            let displayText = sub.text;
+            
+            if (sub.is_bilingual) {
+                if (sub.text_zh && sub.text_en) {
+                    displayText = `${sub.text_zh}<br>${sub.text_en}`;
+                } else if (sub.text_zh) {
+                    displayText = sub.text_zh;
+                } else if (sub.text_en) {
+                    displayText = sub.text_en;
+                }
+            }
+            
+            subtitleText.innerHTML = displayText;
+            subtitleText.style.display = 'block';
+        } else {
+            subtitleText.innerHTML = '';
+            subtitleText.style.display = 'none';
+        }
+    }
+
+    highlightSubtitleRow(index) {
+        const rows = document.querySelectorAll('.editor-row');
+        rows.forEach((row, i) => {
+            if (i === index) {
+                row.classList.add('bg-blue-50');
+            } else {
+                if (!this.selectedIndices.has(i)) {
+                    row.classList.remove('bg-blue-50');
+                }
+            }
+        });
+    }
+
+    updatePlayButton() {
+        const playPauseBtn = document.getElementById('playPauseButton');
+        if (!playPauseBtn) return;
+        
+        const icon = playPauseBtn.querySelector('i');
+        if (this.isPlaying) {
+            icon.className = 'ri-pause-fill text-xl';
+        } else {
+            icon.className = 'ri-play-fill text-xl';
+        }
+    }
+
+    updateTimeDisplay() {
+        const timeDisplay = document.getElementById('timeDisplay');
+        if (!timeDisplay) return;
+        
+        const current = this.videoElement ? this.videoElement.currentTime : 0;
+        const total = this.duration || 0;
+        
+        timeDisplay.textContent = `${this.formatTime(current)} / ${this.formatTime(total)}`;
     }
 
     renderSubtitles() {
@@ -662,12 +866,19 @@ class SubtitleEditor {
         }
 
         try {
+            const saveData = {
+                segments: this.subtitles,
+                output_formats: ['srt', 'ass', 'vtt']
+            };
+
+            console.log('[Editor] 保存数据:', saveData);
+
             const response = await fetch(`/api/editor/${this.taskId}/save`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify(this.subtitles)
+                body: JSON.stringify(saveData)
             });
 
             if (!response.ok) {
@@ -679,6 +890,7 @@ class SubtitleEditor {
             this.showNotification('保存成功！', 'success');
 
         } catch (error) {
+            console.error('[Editor] 保存失败:', error);
             this.showNotification('保存失败: ' + error.message, 'error');
         }
     }
@@ -702,12 +914,17 @@ class SubtitleEditor {
         }
 
         try {
+            const saveData = {
+                segments: this.subtitles,
+                output_formats: ['srt', 'ass', 'vtt']
+            };
+
             const response = await fetch(`/api/editor/${this.taskId}/save`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify(this.subtitles)
+                body: JSON.stringify(saveData)
             });
 
             if (response.ok) {
@@ -746,13 +963,33 @@ class SubtitleEditor {
         this.showNotification(`已导出 ${format.toUpperCase()} 格式`, 'success');
     }
 
+    _getSegmentDisplayText(sub) {
+        if (sub.is_bilingual) {
+            const text_zh = sub.text_zh || '';
+            const text_en = sub.text_en || '';
+            
+            const has_zh = text_zh.trim().length > 0;
+            const has_en = text_en.trim().length > 0;
+            
+            if (has_zh && has_en) {
+                return `${text_zh}\n${text_en}`;
+            } else if (has_zh) {
+                return text_zh;
+            } else if (has_en) {
+                return text_en;
+            }
+        }
+        return sub.text;
+    }
+
     generateSRT() {
         let srt = '';
         
         this.subtitles.forEach((sub, index) => {
+            const displayText = this._getSegmentDisplayText(sub);
             srt += `${index + 1}\n`;
             srt += `${this.formatTimeSRT(sub.start)} --> ${this.formatTimeSRT(sub.end)}\n`;
-            srt += `${sub.text}\n\n`;
+            srt += `${displayText}\n\n`;
         });
 
         return srt;
@@ -762,9 +999,10 @@ class SubtitleEditor {
         let vtt = 'WEBVTT\n\n';
         
         this.subtitles.forEach((sub, index) => {
+            const displayText = this._getSegmentDisplayText(sub);
             vtt += `${index + 1}\n`;
             vtt += `${this.formatTimeVTT(sub.start)} --> ${this.formatTimeVTT(sub.end)}\n`;
-            vtt += `${sub.text}\n\n`;
+            vtt += `${displayText}\n\n`;
         });
 
         return vtt;
@@ -788,7 +1026,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
         this.subtitles.forEach(sub => {
-            ass += `Dialogue: 0,${this.formatTimeASS(sub.start)},${this.formatTimeASS(sub.end)},Default,,0,0,0,,${sub.text}\n`;
+            const displayText = this._getSegmentDisplayText(sub);
+            const assText = displayText.replace(/\n/g, '\\N');
+            ass += `Dialogue: 0,${this.formatTimeASS(sub.start)},${this.formatTimeASS(sub.end)},Default,,0,0,0,,${assText}\n`;
         });
 
         return ass;
