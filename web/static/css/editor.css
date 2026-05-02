@@ -1,0 +1,194 @@
+.editor-row {
+    transition: all 0.15s ease;
+}
+
+.editor-row:hover {
+    background-color: #f9fafb;
+}
+
+.editor-row.active {
+    background-color: #eff6ff;
+    border-left: 3px solid #3b82f6;
+}
+
+.editor-row.selected {
+    background-color: #dbeafe;
+}
+
+.editor-textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.5rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    resize: vertical;
+    font-family: inherit;
+}
+
+.editor-textarea:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.time-input-editor {
+    width: 100%;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+    text-align: center;
+}
+
+.time-input-editor:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.action-btn {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    color: #6b7280;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.action-btn:hover {
+    color: #374151;
+    background-color: #f3f4f6;
+}
+
+.action-btn.edit:hover {
+    color: #3b82f6;
+}
+
+.action-btn.merge:hover {
+    color: #8b5cf6;
+}
+
+.action-btn.split:hover {
+    color: #f59e0b;
+}
+
+.action-btn.delete:hover {
+    color: #ef4444;
+}
+
+.overlay-subtitle {
+    text-shadow: 
+        2px 2px 0 #000,
+        -2px -2px 0 #000,
+        2px -2px 0 #000,
+        -2px 2px 0 #000,
+        0px 2px 0 #000,
+        0px -2px 0 #000,
+        2px 0px 0 #000,
+        -2px 0px 0 #000;
+}
+
+.table-header-fixed {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: #a1a1a1;
+}
+
+.highlight-text {
+    background-color: #fef3c7;
+}
+
+.play-indicator {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background-color: #10b981;
+    border-radius: 50%;
+    margin-right: 0.5rem;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.undo-history-item {
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.undo-history-item:hover {
+    background-color: #f3f4f6;
+}
+
+.undo-history-item.current {
+    background-color: #dbeafe;
+    color: #1e40af;
+    font-weight: 500;
+}
+
+.keyboard-shortcut {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.375rem;
+    background-color: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 0.25rem;
+    font-size: 0.625rem;
+    font-family: 'SF Mono', 'Consolas', monospace;
+    color: #6b7280;
+}
+
+.tooltip {
+    position: relative;
+}
+
+.tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0.25rem 0.5rem;
+    background-color: #1f2937;
+    color: #ffffff;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    border-radius: 0.25rem;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.15s ease;
+    z-index: 100;
+    margin-bottom: 0.25rem;
+}
+
+.tooltip:hover::after {
+    opacity: 1;
+    visibility: visible;
+}
